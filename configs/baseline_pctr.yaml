@@ -1,0 +1,23 @@
+data:
+  train_path: "data/raw/train.csv.gz"
+  test_path: "data/raw/test.csv.gz"
+  sample_submission_path: "data/raw/sample_submission.csv"
+
+split:
+  val_days: 2
+  sample_fraction: 0.1
+  seed: 42
+
+features:
+  numeric_cols:
+    - pctr
+
+model:
+  adapter: pctr_baseline
+  params: {}
+
+tracking:
+  enabled: true
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "avito-search-ranking"
+  run_name: "baseline-pctr"

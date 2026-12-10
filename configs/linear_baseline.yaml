@@ -1,0 +1,30 @@
+data:
+  train_path: "data/raw/train.csv.gz"
+  test_path: "data/raw/test.csv.gz"
+  sample_submission_path: "data/raw/sample_submission.csv"
+
+split:
+  val_days: 2
+  sample_fraction: 0.1
+  seed: 42
+
+features:
+  numeric_cols:
+    - pctr
+    - price
+    - item_age_days
+    - user_views_7d
+    - user_item_views_7d
+    - user_logcat_views_7d
+    - user_logcat_view_share_7d
+
+model:
+  adapter: linear_ridge
+  params:
+    alpha: 1.0
+
+tracking:
+  enabled: true
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "avito-search-ranking"
+  run_name: "linear-ridge-baseline"

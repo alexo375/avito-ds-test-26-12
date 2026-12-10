@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+data/
+
+*.csv
+*.csv.gz
+*.parquet
+*.txt
+
+catboost_info/
+mlruns/
+mlartifacts/
