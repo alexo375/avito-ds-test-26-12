@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -19,15 +19,26 @@ class SplitConfig(BaseModel):
 
     val_days: int = Field(ge=1)
     sample_fraction: float = Field(default=1.0, gt=0.0, le=1.0)
+    filter_zero_train_groups: bool = True
     seed: int = 42
 
 
 class FeatureConfig(BaseModel):
-    """Feature columns and active extractors."""
+    """Feature columns and active FeatureView names."""
 
     numeric_cols: list[str]
     categorical_cols: list[str] = Field(default_factory=list)
-    extractors: list[str] = Field(default_factory=list)
+    views: list[str] = Field(default_factory=list)
+    te_smoothing: float = Field(default=20.0, gt=0.0)
+    te_folds: int = Field(default=5, ge=2)
+
+
+class MetricConfig(BaseModel):
+    """Evaluation metric configuration."""
+
+    name: Literal["ndcg"] = "ndcg"
+    k: int = Field(default=10, ge=1)
+    mlflow_key: str = "val_ndcg_at_10"
 
 
 class ModelConfig(BaseModel):
@@ -52,8 +63,10 @@ class ExperimentConfig(BaseModel):
     data: DataConfig
     split: SplitConfig
     features: FeatureConfig
+    metric: MetricConfig = Field(default_factory=MetricConfig)
     model: ModelConfig
     tracking: TrackingConfig
+    use_validation_for_fit: bool = True
     generate_submission: bool = False
 
 

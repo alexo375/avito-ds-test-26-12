@@ -1,0 +1,50 @@
+data:
+  train_path: "data/raw/train.csv.gz"
+  test_path: "data/raw/test.csv.gz"
+  sample_submission_path: "data/raw/sample_submission.csv"
+
+split:
+  val_days: 1
+  sample_fraction: 0.15
+  filter_zero_train_groups: true
+  seed: 42
+
+features:
+  numeric_cols:
+    - pctr
+    - price
+    - item_age_days
+    - user_views_7d
+    - user_item_views_7d
+    - user_logcat_views_7d
+    - user_logcat_view_share_7d
+    - price_vs_user_logcat_median_7d
+  categorical_cols:
+    - category
+    - location_id
+  views:
+    - search_group
+    - text_stats
+    - tfidf_sim
+    - user_history
+    - category_price
+    - bayesian_te
+
+metric:
+  name: ndcg
+  k: 10
+  mlflow_key: val_ndcg_at_10
+
+model:
+  adapter: xgb_ranker
+  params:
+    objective: "rank:ndcg"
+    learning_rate: 0.05
+    max_depth: 6
+    n_estimators: 1000
+
+tracking:
+  enabled: true
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "avito-search-ranking"
+  run_name: "xgb-ndcg-v1"

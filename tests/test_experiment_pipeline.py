@@ -1,6 +1,8 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import polars as pl
+import pytest
 
 from avito_ranker.adapters.linear_ranker_adapter import LinearRankerAdapter
 from avito_ranker.core.experiment_config import (
@@ -15,7 +17,10 @@ from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
 from avito_ranker.tracking.null_tracker import NullTracker
 
 
-def test_experiment_pipeline_smoke(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_validation_for_fit", [True, False])
+def test_experiment_pipeline_smoke(
+    tmp_path: Path, use_validation_for_fit: bool
+) -> None:
     train_path = tmp_path / "train.csv"
     df = pl.DataFrame(
         {
@@ -39,12 +44,23 @@ def test_experiment_pipeline_smoke(tmp_path: Path) -> None:
         features=FeatureConfig(numeric_cols=["pctr", "price"]),
         model=ModelConfig(adapter="linear_ridge", params={"alpha": 1.0}),
         tracking=TrackingConfig(enabled=False),
+        use_validation_for_fit=use_validation_for_fit,
     )
 
+    adapter = LinearRankerAdapter(alpha=1.0)
     pipeline = ExperimentPipeline(
         config=config,
-        adapter=LinearRankerAdapter(alpha=1.0),
+        adapter=adapter,
         tracker=NullTracker(),
     )
-    score = pipeline.run()
+    with patch.object(adapter, "fit", wraps=adapter.fit) as fit:
+        score = pipeline.run()
     assert 0.0 <= score <= 1.0
+    assert fit.call_args is not None
+    assert (fit.call_args.kwargs["x_val"] is not None) == use_validation_for_fit
+
+
+def test_compute_groups_rle_is_deterministic() -> None:
+    s = pl.Series("search_id", ["a", "a", "b", "b", "b", "c"])
+    groups = ExperimentPipeline._compute_groups(s)
+    assert groups.tolist() == [2, 3, 1]

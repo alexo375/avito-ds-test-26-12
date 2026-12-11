@@ -43,6 +43,12 @@ class LinearRankerAdapter:
         """Predict continuous relevance scores."""
         return np.asarray(self._pipeline.predict(x), dtype=np.float64)
 
+    def get_feature_importance(self, feature_names: list[str]) -> dict[str, float] | None:
+        """Return absolute Ridge coefficients sorted descending."""
+        coefs = np.abs(self._pipeline.named_steps["regressor"].coef_)
+        pairs = sorted(zip(feature_names, coefs.tolist(), strict=True), key=lambda p: -p[1])
+        return {k: float(v) for k, v in pairs}
+
     def save_artifacts(self, output_dir: Path) -> list[Path]:
         """Serialize fitted sklearn pipeline to output_dir."""
         output_dir.mkdir(parents=True, exist_ok=True)

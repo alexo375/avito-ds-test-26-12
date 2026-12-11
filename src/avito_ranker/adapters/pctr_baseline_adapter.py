@@ -30,6 +30,10 @@ class PctrBaselineAdapter:
         """Return pctr column as ranking score."""
         return np.asarray(x[:, self._pctr_col_index], dtype=np.float64)
 
+    def get_feature_importance(self, feature_names: list[str]) -> dict[str, float] | None:
+        """No feature importance for zero-training baseline."""
+        return None
+
     def save_artifacts(self, output_dir: Path) -> list[Path]:
         """No model weights to save."""
         return []

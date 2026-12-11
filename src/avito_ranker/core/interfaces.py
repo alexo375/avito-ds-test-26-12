@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, Self
 
 import numpy as np
 from numpy.typing import NDArray
@@ -36,4 +36,22 @@ class ExperimentAdapter(Protocol):
 
     def predict(self, x: NDArray[np.float64]) -> NDArray[np.float64]: ...
 
+    def get_feature_importance(self, feature_names: list[str]) -> dict[str, float] | None: ...
+
     def save_artifacts(self, output_dir: Path) -> list[Path]: ...
+
+
+class FeatureView(Protocol):
+    """Port for modular feature groups with canonical fit/transform/fit_transform."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def output_cols(self) -> list[str]: ...
+
+    def fit(self, df: Any) -> Self: ...
+
+    def transform(self, df: Any) -> Any: ...
+
+    def fit_transform(self, df: Any) -> Any: ...
