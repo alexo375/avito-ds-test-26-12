@@ -103,6 +103,16 @@ class ExperimentPipeline:
                         params[f"version_{package}"] = version(package)
                     except PackageNotFoundError:
                         params[f"version_{package}"] = "not-installed"
+            if "embedding_cluster" in self._config.features.views:
+                features = self._config.features
+                params.update(
+                    {
+                        "embedding_cluster_model": features.embedder_model,
+                        "embedding_cluster_revision": features.embedder_revision,
+                        "embedding_cluster_title_prefix": features.embedder_title_prefix,
+                        "embedding_cluster_k": features.cluster_k_list[0],
+                    }
+                )
             self._tracker.log_params(params)
 
             prepared = self.prepare_data(feature_store, raw_data)

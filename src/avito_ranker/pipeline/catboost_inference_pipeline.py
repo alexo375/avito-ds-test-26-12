@@ -27,7 +27,7 @@ class CatBoostInferencePipeline:
             recorded = json.loads((artifact_dir / "runtime_versions.json").read_text())
             config = json.loads((artifact_dir / "experiment_config.json").read_text())
             packages = ["catboost", "scikit-learn", "polars", "numpy"]
-            if "embedder" in config["features"]["views"]:
+            if {"embedder", "embedding_cluster"} & set(config["features"]["views"]):
                 packages.extend(["sentence-transformers", "transformers", "torch"])
             actual = runtime_versions(packages)
             actual["source_code_fingerprint"] = source_fingerprint(

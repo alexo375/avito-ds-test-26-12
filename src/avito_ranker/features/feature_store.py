@@ -6,7 +6,10 @@ from avito_ranker.core.experiment_config import FeatureConfig
 from avito_ranker.core.interfaces import FeatureView
 from avito_ranker.features.bayesian_target_encoding_view import BayesianTargetEncodingView
 from avito_ranker.features.category_price_feature_view import CategoryPriceFeatureView
+from avito_ranker.features.cluster_feature_view import ClusterFeatureView
 from avito_ranker.features.embedder_feature_view import EmbedderFeatureView
+from avito_ranker.features.embedding_cache_identity import embedding_cache_identity
+from avito_ranker.features.embedding_cluster_feature_view import EmbeddingClusterFeatureView
 from avito_ranker.features.embedding_group_feature_view import EmbeddingGroupFeatureView
 from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
 from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
@@ -50,7 +53,7 @@ class FeatureStore:
     def set_cache_dir(self, cache_dir: Path) -> None:
         """Set the local embedding cache directory for subsequent transformations."""
         for view in self._views:
-            if isinstance(view, EmbedderFeatureView):
+            if isinstance(view, (EmbedderFeatureView, EmbeddingClusterFeatureView)):
                 view.set_cache_dir(cache_dir)
 
     @staticmethod
@@ -63,6 +66,12 @@ class FeatureStore:
             "tfidf_sim": TfidfSimilarityFeatureView(),
             "user_history": UserHistoryFeatureView(),
             "category_price": CategoryPriceFeatureView(),
+            "cluster": ClusterFeatureView(
+                k_list=tuple(config.cluster_k_list),
+                n_components=config.cluster_n_components,
+                max_features=config.cluster_max_features,
+                seed=seed,
+            ),
             "embedder": EmbedderFeatureView(
                 model_name=config.embedder_model,
                 batch_size=config.embedder_batch_size,
@@ -85,6 +94,19 @@ class FeatureStore:
             or config.views.index("embedding_group") < config.views.index("embedder")
         ):
             raise ValueError("embedding_group requires embedder before it")
+        if "embedding_cluster" in config.views:
+            if not config.embedder_revision or config.embedder_title_prefix is None:
+                raise ValueError(
+                    "Embedding clustering requires a pinned encoder and explicit prefix"
+                )
+            if len(config.cluster_k_list) != 1:
+                raise ValueError("Embedding clustering requires exactly one cluster count")
+            identity = embedding_cache_identity(
+                config.embedder_model, config.embedder_revision, config.embedder_title_prefix
+            )
+            registry["embedding_cluster"] = EmbeddingClusterFeatureView(
+                cache_dir / "title_embeddings.sqlite", identity, config.cluster_k_list[0], seed
+            )
         views: list[FeatureView] = []
         for name in config.views:
             if name not in registry:

@@ -34,6 +34,9 @@ class FeatureConfig(BaseModel):
     views: list[str] = Field(default_factory=list)
     te_smoothing: float = Field(default=20.0, gt=0.0)
     te_folds: int = Field(default=5, ge=2)
+    cluster_k_list: list[int] = Field(default_factory=lambda: [3, 8], min_length=1)
+    cluster_n_components: int = Field(default=32, ge=1)
+    cluster_max_features: int = Field(default=30000, ge=1)
     embedder_model: str = "intfloat/multilingual-e5-small"
     embedder_batch_size: int = Field(default=128, ge=1)
     embedder_revision: str | None = None

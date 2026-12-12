@@ -1,0 +1,11 @@
+base_config: champions/catboost.yaml
+experiment_name: avito-search-clustering
+n_components: 32
+max_features: 30000
+embedding_probe:
+  model: bge
+  sample_size: 2000
+  output_path: data/cache/clustering/bge_title_sample.parquet
+embedding_training:
+  model: bge
+  chunk_size: 2048

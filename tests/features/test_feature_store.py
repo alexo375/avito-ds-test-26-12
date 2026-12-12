@@ -50,6 +50,7 @@ def test_feature_store_generates_all_configured_columns() -> None:
             "tfidf_sim",
             "user_history",
             "category_price",
+            "cluster",
             "bayesian_te",
         ],
         te_folds=2,

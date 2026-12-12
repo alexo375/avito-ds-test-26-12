@@ -333,6 +333,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "seaborn" },
+    { name = "tqdm" },
     { name = "xgboost" },
 ]
 
@@ -370,6 +371,7 @@ requires-dist = [
     { name = "seaborn", specifier = ">=0.13.2" },
     { name = "sentence-transformers", marker = "extra == 'nlp'", specifier = ">=3.3.0" },
     { name = "torch", marker = "extra == 'nlp'", specifier = ">=2.5.0" },
+    { name = "tqdm", specifier = ">=4.66.0" },
     { name = "transformers", marker = "extra == 'nlp'", specifier = ">=4.46.0" },
     { name = "xgboost", specifier = ">=2.1.0" },
 ]
