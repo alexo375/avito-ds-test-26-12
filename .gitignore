@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 
 /data/
+.env
 
 *.csv
 *.csv.gz

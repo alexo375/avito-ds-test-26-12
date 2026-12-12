@@ -6,7 +6,6 @@ data:
 split:
   val_days: 1
   sample_fraction: 0.15
-  filter_zero_train_groups: true
   seed: 42
 
 features:
@@ -19,9 +18,6 @@ features:
     - user_logcat_views_7d
     - user_logcat_view_share_7d
     - price_vs_user_logcat_median_7d
-  categorical_cols:
-    - category
-    - location_id
   views:
     - search_group
     - text_stats
@@ -36,15 +32,14 @@ metric:
   mlflow_key: val_ndcg_at_10
 
 model:
-  adapter: xgb_ranker
+  adapter: catboost_ranker
   params:
-    objective: "rank:ndcg"
+    loss_function: YetiRank
+    iterations: 1000
     learning_rate: 0.05
-    max_depth: 6
-    n_estimators: 1000
+    depth: 6
 
 tracking:
   enabled: true
-  tracking_uri: "http://localhost:5000"
   experiment_name: "avito-search-ranking"
-  run_name: "xgb-ndcg-v1"
+  run_name: "catboost-yetirank-v1"

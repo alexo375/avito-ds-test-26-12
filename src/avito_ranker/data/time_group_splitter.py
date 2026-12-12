@@ -5,6 +5,10 @@ class TimeGroupSplitter:
     """Splits a DataFrame by day without leaking search_id groups across splits."""
 
     def __init__(self, val_days: int, sample_fraction: float = 1.0, seed: int = 42) -> None:
+        if val_days < 1:
+            raise ValueError("val_days must be at least 1")
+        if not 0 < sample_fraction <= 1:
+            raise ValueError("sample_fraction must be in (0, 1]")
         self._val_days = val_days
         self._sample_fraction = sample_fraction
         self._seed = seed
@@ -29,4 +33,13 @@ class TimeGroupSplitter:
         val_start_day = int(max_day) - self._val_days + 1
         train_df = df.filter(pl.col("day") < val_start_day)
         val_df = df.filter(pl.col("day") >= val_start_day)
+        if train_df.is_empty() or val_df.is_empty():
+            raise ValueError("Temporal split must have both training and validation rows")
+        overlap = (
+            train_df.select("search_id")
+            .unique()
+            .join(val_df.select("search_id").unique(), on="search_id", how="inner")
+        )
+        if not overlap.is_empty():
+            raise ValueError("A search_id occurs in both training and validation periods")
         return train_df, val_df

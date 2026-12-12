@@ -4,8 +4,8 @@ data:
   sample_submission_path: "data/raw/sample_submission.csv"
 
 split:
-  val_days: 1
-  sample_fraction: 0.15
+  val_days: 2
+  sample_fraction: 0.1
   seed: 42
 
 features:
@@ -23,23 +23,15 @@ features:
     - text_stats
     - tfidf_sim
     - user_history
+    - category_price
     - bayesian_te
 
-metric:
-  name: ndcg
-  k: 10
-  mlflow_key: val_ndcg_at_10
-
 model:
-  adapter: lgbm_ranker
+  adapter: linear_ridge
   params:
-    objective: lambdarank
-    learning_rate: 0.05
-    num_leaves: 63
-    n_estimators: 1000
+    alpha: 1.0
 
 tracking:
   enabled: true
-  tracking_uri: "http://localhost:5000"
   experiment_name: "avito-search-ranking"
-  run_name: "lgbm-lambdarank-v1"
+  run_name: "linear-ridge-baseline"

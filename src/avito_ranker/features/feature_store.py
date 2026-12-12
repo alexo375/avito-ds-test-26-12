@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import polars as pl
 
 from avito_ranker.core.experiment_config import FeatureConfig
@@ -13,9 +15,11 @@ from avito_ranker.features.user_history_feature_view import UserHistoryFeatureVi
 class FeatureStore:
     """Orchestrates FeatureViews for train/val/test feature generation."""
 
-    def __init__(self, config: FeatureConfig, seed: int = 42) -> None:
+    def __init__(
+        self, config: FeatureConfig, seed: int = 42, cache_dir: Path = Path("data/cache")
+    ) -> None:
         self._config = config
-        self._views: list[FeatureView] = self._build_views(config, seed)
+        self._views: list[FeatureView] = self._build_views(config, seed, cache_dir)
 
     @property
     def feature_cols(self) -> list[str]:
@@ -40,7 +44,7 @@ class FeatureStore:
         return out
 
     @staticmethod
-    def _build_views(config: FeatureConfig, seed: int) -> list[FeatureView]:
+    def _build_views(config: FeatureConfig, seed: int, cache_dir: Path) -> list[FeatureView]:
         registry: dict[str, FeatureView] = {
             "search_group": SearchGroupFeatureView(),
             "text_stats": TextStatsFeatureView(),

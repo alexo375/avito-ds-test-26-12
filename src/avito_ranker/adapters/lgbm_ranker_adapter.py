@@ -13,7 +13,6 @@ class LgbRankerAdapter:
         defaults: dict[str, Any] = {
             "objective": "lambdarank",
             "metric": "ndcg",
-            "ndcg_eval_at": [10],
             "learning_rate": 0.05,
             "num_leaves": 63,
             "n_estimators": 1000,
@@ -48,6 +47,7 @@ class LgbRankerAdapter:
                 group=train_groups,
                 eval_set=[(x_val, y_val)],
                 eval_group=[val_groups],
+                eval_at=[10],
                 callbacks=[lgb.early_stopping(stopping_rounds=50, verbose=False)],
             )
         else:

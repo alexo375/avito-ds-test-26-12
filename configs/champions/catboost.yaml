@@ -1,0 +1,51 @@
+# MLflow run: 83d359588acb46d6b3f54020ac46a732
+data:
+  train_path: data/raw/train.csv.gz
+  test_path: data/raw/test.csv.gz
+  sample_submission_path: data/raw/sample_submission.csv
+  cache_dir: data/cache
+split:
+  val_days: 1
+  sample_fraction: 1.0
+  filter_zero_train_groups: true
+  seed: 42
+features:
+  numeric_cols:
+  - pctr
+  - price
+  - item_age_days
+  - user_views_7d
+  - user_item_views_7d
+  - user_logcat_views_7d
+  - user_logcat_view_share_7d
+  - price_vs_user_logcat_median_7d
+  categorical_cols: []
+  views:
+  - search_group
+  - text_stats
+  - tfidf_sim
+  - user_history
+  - category_price
+  - bayesian_te
+  te_smoothing: 20.0
+  te_folds: 5
+metric:
+  name: ndcg
+  k: 10
+  mlflow_key: val_ndcg_at_10
+model:
+  adapter: catboost_ranker
+  params:
+    loss_function: YetiRank
+    iterations: 200
+    learning_rate: 0.05
+    depth: 6
+    verbose: false
+    random_seed: 42
+    eval_metric: NDCG:top=10
+tracking:
+  enabled: true
+  experiment_name: avito-search-ranking
+  run_name: День 4 · CatBoost
+use_validation_for_fit: false
+generate_submission: false

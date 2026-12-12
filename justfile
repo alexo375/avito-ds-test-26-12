@@ -10,5 +10,5 @@ format:
 test:
     uv run pytest -v
 
-train config="configs/baseline_pctr.yaml":
+train config="configs/baselines/pctr.yaml":
     uv run python scripts/run_experiment.py --config {{config}}

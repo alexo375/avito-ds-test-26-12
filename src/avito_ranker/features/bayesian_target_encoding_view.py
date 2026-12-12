@@ -54,16 +54,19 @@ class BayesianTargetEncodingView:
 
     def fit_transform(self, df: pl.DataFrame) -> pl.DataFrame:
         """Fit full tables for inference while returning leak-free OOF encodings for train."""
-        self.fit(df)
         unique_searches = df.select("search_id").unique().sort("search_id")
+        if unique_searches.height < 2:
+            raise ValueError("Out-of-fold target encoding requires at least two searches")
+        self.fit(df)
+        n_folds = min(self._n_folds, unique_searches.height)
         rng = np.random.default_rng(self._seed)
         perm = rng.permutation(unique_searches.height)
-        fold_ids = perm % self._n_folds
+        fold_ids = perm % n_folds
         search_folds = unique_searches.with_columns(pl.Series("_te_fold", fold_ids))
         staged = df.join(search_folds, on="search_id", how="left")
 
         fold_frames: list[pl.DataFrame] = []
-        for fold in range(self._n_folds):
+        for fold in range(n_folds):
             oof_part = staged.filter(pl.col("_te_fold") == fold)
             train_part = staged.filter(pl.col("_te_fold") != fold)
             pos_prior = float((train_part["target"].to_numpy() > 0).mean())
@@ -92,9 +95,9 @@ class BayesianTargetEncodingView:
         prefix = next(p for p, k in self._KEY_SPECS if list(k) == keys)
 
         return df.group_by(keys).agg(
-            (
-                ((pl.col("target") > 0).sum() + alpha * p_prior) / (pl.len() + alpha)
-            ).alias(f"te_{prefix}_pos_rate"),
+            (((pl.col("target") > 0).sum() + alpha * p_prior) / (pl.len() + alpha)).alias(
+                f"te_{prefix}_pos_rate"
+            ),
             ((pl.col("target").sum() + alpha * t_prior) / (pl.len() + alpha)).alias(
                 f"te_{prefix}_mean_target"
             ),

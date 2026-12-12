@@ -17,5 +17,5 @@ class NullTracker:
     def log_artifact(self, local_path: Path) -> None:
         """No-op."""
 
-    def end_run(self) -> None:
+    def end_run(self, *, failed: bool = False) -> None:
         """No-op."""

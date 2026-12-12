@@ -19,9 +19,6 @@ features:
     - user_logcat_views_7d
     - user_logcat_view_share_7d
     - price_vs_user_logcat_median_7d
-  categorical_cols:
-    - category
-    - location_id
   views:
     - search_group
     - text_stats
@@ -44,6 +41,5 @@ model:
 
 tracking:
   enabled: true
-  tracking_uri: "http://localhost:5000"
   experiment_name: "avito-search-ranking"
   run_name: "logreg-baseline-v1"

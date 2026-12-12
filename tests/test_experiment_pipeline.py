@@ -6,6 +6,7 @@ import pytest
 
 from avito_ranker.adapters.linear_ranker_adapter import LinearRankerAdapter
 from avito_ranker.core.experiment_config import (
+    ConfigLoader,
     DataConfig,
     ExperimentConfig,
     FeatureConfig,
@@ -14,6 +15,7 @@ from avito_ranker.core.experiment_config import (
     TrackingConfig,
 )
 from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
+from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 from avito_ranker.tracking.null_tracker import NullTracker
 
 
@@ -58,9 +60,51 @@ def test_experiment_pipeline_smoke(
     assert 0.0 <= score <= 1.0
     assert fit.call_args is not None
     assert (fit.call_args.kwargs["x_val"] is not None) == use_validation_for_fit
+    prepared_score, prepared_predictions = pipeline.fit_prepared(pipeline.prepare_data())
+    assert prepared_score == pytest.approx(score)
+    assert prepared_predictions.equals(pipeline.validation_predictions)
 
 
 def test_compute_groups_rle_is_deterministic() -> None:
     s = pl.Series("search_id", ["a", "a", "b", "b", "b", "c"])
     groups = ExperimentPipeline._compute_groups(s)
     assert groups.tolist() == [2, 3, 1]
+
+
+def test_tracking_uri_uses_local_dotenv_and_respects_environment_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original_config = Path(__file__).resolve().parents[1] / "configs" / "baselines" / "ridge.yaml"
+    config_path = tmp_path / "configs" / "baselines" / original_config.name
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text(original_config.read_text())
+    notebooks = tmp_path / "notebooks"
+    notebooks.mkdir()
+    monkeypatch.chdir(notebooks)
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    (tmp_path / ".env").write_text("MLFLOW_TRACKING_URI=http://tracker:5000\n")
+
+    assert ConfigLoader.load(config_path).tracking.tracking_uri == "http://tracker:5000"
+    config = ConfigLoader.load(config_path)
+    assert config.data.train_path == tmp_path / "data/raw/train.csv.gz"
+    assert config.data.cache_dir == tmp_path / "data/cache"
+    monkeypatch.chdir(tmp_path.parent)
+    assert ConfigLoader.load(config_path).tracking.tracking_uri == "http://tracker:5000"
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://override:5000")
+    assert ConfigLoader.load(config_path).tracking.tracking_uri == "http://override:5000"
+
+
+def test_pipeline_aborts_before_loading_data_if_mlflow_is_unreachable() -> None:
+    config_path = Path(__file__).resolve().parents[1] / "configs" / "baselines" / "ridge.yaml"
+    config = ConfigLoader.load(config_path)
+    pipeline = ExperimentPipeline(
+        config, LinearRankerAdapter(), MlflowTracker("http://tracker:5000")
+    )
+
+    with (
+        patch("avito_ranker.tracking.mlflow_tracker.urlopen", side_effect=TimeoutError),
+        patch("avito_ranker.data.polars_data_loader.PolarsDataLoader.load_frame") as load_frame,
+        pytest.raises(RuntimeError, match="Could not start an MLflow run"),
+    ):
+        pipeline.run()
+    load_frame.assert_not_called()

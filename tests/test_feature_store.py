@@ -76,3 +76,11 @@ def test_bayesian_te_oof_has_no_self_leakage() -> None:
     out = te.fit_transform(df).sort("search_id")
     # In 2-fold OOF with 2 searches, s1 (target=3) is encoded using only s2 (target=0) -> 0.0
     assert out["te_cat_pos_rate"][0] == pytest.approx(0.0)
+
+
+def test_bayesian_te_rejects_a_single_search() -> None:
+    df = pl.DataFrame(
+        {"search_id": ["s1", "s1"], "category": [10, 10], "location_id": [1, 1], "target": [3, 0]}
+    )
+    with pytest.raises(ValueError, match="at least two searches"):
+        BayesianTargetEncodingView().fit_transform(df)

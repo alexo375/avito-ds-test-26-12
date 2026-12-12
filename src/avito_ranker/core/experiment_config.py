@@ -1,7 +1,9 @@
+import os
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from dotenv import dotenv_values
 from pydantic import BaseModel, Field
 
 
@@ -74,8 +76,25 @@ class ConfigLoader:
     """Loads and validates ExperimentConfig from a YAML file."""
 
     @staticmethod
+    def project_dir(path: Path) -> Path:
+        """Return the parent of the configs directory containing a configuration file."""
+        for parent in path.resolve().parents:
+            if parent.name == "configs":
+                return parent.parent
+        raise ValueError(f"Configuration must be inside a configs directory: {path}")
+
+    @staticmethod
     def load(path: Path) -> ExperimentConfig:
         """Read YAML at path and return validated ExperimentConfig."""
         with path.open("r", encoding="utf-8") as file:
             raw = yaml.safe_load(file)
-        return ExperimentConfig.model_validate(raw)
+        config = ExperimentConfig.model_validate(raw)
+        project_dir = ConfigLoader.project_dir(path)
+        for field in ("train_path", "test_path", "sample_submission_path", "cache_dir"):
+            setattr(config.data, field, project_dir / getattr(config.data, field))
+        dotenv_path = project_dir / ".env"
+        file_uri = dotenv_values(dotenv_path).get("MLFLOW_TRACKING_URI")
+        config.tracking.tracking_uri = (
+            os.getenv("MLFLOW_TRACKING_URI") or file_uri or config.tracking.tracking_uri
+        )
+        return config

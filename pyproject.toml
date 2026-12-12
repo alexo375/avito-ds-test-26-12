@@ -15,6 +15,7 @@ dependencies = [
     "mlflow>=2.18.0",
     "pydantic>=2.9.0",
     "pyyaml>=6.0.2",
+    "python-dotenv>=1.0.1",
     "ipykernel>=6.29.5",
     "matplotlib>=3.9.2",
     "matplotlib-venn>=1.1.2",

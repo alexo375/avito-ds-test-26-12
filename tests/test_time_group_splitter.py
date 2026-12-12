@@ -1,4 +1,5 @@
 import polars as pl
+import pytest
 
 from avito_ranker.data.time_group_splitter import TimeGroupSplitter
 
@@ -30,3 +31,15 @@ def test_sample_searches_keeps_whole_groups() -> None:
     sampled = splitter.sample_searches(df)
     counts = sampled.group_by("search_id").len()["len"].to_list()
     assert all(c == 2 for c in counts)
+
+
+def test_split_rejects_searches_spanning_both_periods() -> None:
+    df = pl.DataFrame({"search_id": ["s1", "s2", "s1"], "day": [1, 1, 2]})
+    with pytest.raises(ValueError, match="search_id occurs in both"):
+        TimeGroupSplitter(val_days=1).split(df)
+
+
+def test_split_rejects_empty_training_period() -> None:
+    df = pl.DataFrame({"search_id": ["s1"], "day": [1]})
+    with pytest.raises(ValueError, match="both training and validation"):
+        TimeGroupSplitter(val_days=1).split(df)

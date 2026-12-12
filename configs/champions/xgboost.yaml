@@ -1,0 +1,54 @@
+# MLflow run: 07d57de9dfde40168ac4b8e755ed6c70
+data:
+  train_path: data/raw/train.csv.gz
+  test_path: data/raw/test.csv.gz
+  sample_submission_path: data/raw/sample_submission.csv
+  cache_dir: data/cache
+split:
+  val_days: 1
+  sample_fraction: 1.0
+  filter_zero_train_groups: true
+  seed: 42
+features:
+  numeric_cols:
+  - pctr
+  - price
+  - item_age_days
+  - user_views_7d
+  - user_item_views_7d
+  - user_logcat_views_7d
+  - user_logcat_view_share_7d
+  - price_vs_user_logcat_median_7d
+  categorical_cols: []
+  views:
+  - search_group
+  - text_stats
+  - tfidf_sim
+  - user_history
+  - category_price
+  - bayesian_te
+  te_smoothing: 20.0
+  te_folds: 5
+metric:
+  name: ndcg
+  k: 10
+  mlflow_key: val_ndcg_at_10
+model:
+  adapter: xgb_ranker
+  params:
+    objective: rank:ndcg
+    learning_rate: 0.05
+    max_depth: 6
+    n_estimators: 200
+    random_state: 42
+    eval_metric: ndcg@10
+    colsample_bytree: 0.8
+    early_stopping_rounds: 50
+    subsample: 0.8
+    n_jobs: -1
+tracking:
+  enabled: true
+  experiment_name: avito-search-ranking
+  run_name: День 4 · XGBoost
+use_validation_for_fit: false
+generate_submission: false

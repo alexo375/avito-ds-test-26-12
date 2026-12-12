@@ -12,6 +12,7 @@ from avito_ranker.core.ndcg_evaluator import NdcgEvaluator
 from avito_ranker.data.polars_data_loader import PolarsDataLoader
 from avito_ranker.data.time_group_splitter import TimeGroupSplitter
 from avito_ranker.features.feature_store import FeatureStore
+from avito_ranker.pipeline.prepared_ranking_data import PreparedRankingData
 
 
 class ExperimentPipeline:
@@ -30,9 +31,25 @@ class ExperimentPipeline:
         self._tracker = tracker
         self._loader = loader or PolarsDataLoader()
         self._evaluator = evaluator or NdcgEvaluator(k=config.metric.k)
+        self._validation_predictions: pl.DataFrame | None = None
+        self._feature_importance: dict[str, float] | None = None
+
+    @property
+    def validation_predictions(self) -> pl.DataFrame:
+        """Return validation predictions from the last successful run."""
+        if self._validation_predictions is None:
+            raise RuntimeError("The pipeline has no completed validation predictions.")
+        return self._validation_predictions
+
+    @property
+    def feature_importance(self) -> dict[str, float] | None:
+        """Return feature importance from the last successful run, if available."""
+        return self._feature_importance
 
     def run(self) -> float:
         """Execute full experiment lifecycle and return validation metric."""
+        self._validation_predictions = None
+        self._feature_importance = None
         self._tracker.start_run(
             experiment_name=self._config.tracking.experiment_name,
             run_name=self._config.tracking.run_name,
@@ -41,6 +58,7 @@ class ExperimentPipeline:
             feature_store = FeatureStore(
                 config=self._config.features,
                 seed=self._config.split.seed,
+                cache_dir=self._config.data.cache_dir,
             )
             self._tracker.log_params(
                 {
@@ -50,31 +68,20 @@ class ExperimentPipeline:
                     "filter_zero_train_groups": self._config.split.filter_zero_train_groups,
                     "feature_views": ",".join(self._config.features.views),
                     "n_features": len(feature_store.feature_cols),
+                    "seed": self._config.split.seed,
+                    "use_validation_for_fit": self._config.use_validation_for_fit,
                 }
             )
 
-            train_raw = self._loader.load_frame(self._config.data.train_path)
-            splitter = TimeGroupSplitter(
-                val_days=self._config.split.val_days,
-                sample_fraction=self._config.split.sample_fraction,
-                seed=self._config.split.seed,
-            )
-            train_sampled = splitter.sample_searches(train_raw)
-            train_df, val_df = splitter.split(train_sampled)
-
-            if self._config.split.filter_zero_train_groups:
-                train_df = self._filter_zero_groups(train_df)
-
-            train_feat = feature_store.fit_transform(train_df)
-            val_feat = feature_store.transform(val_df)
-
-            val_score, val_oof_df = self._fit_and_evaluate(
-                train_feat, val_feat, feature_store.feature_cols
-            )
+            prepared = self.prepare_data(feature_store)
+            val_score, val_oof_df = self.fit_prepared(prepared)
             self._tracker.log_metrics({self._config.metric.mlflow_key: val_score})
 
             with TemporaryDirectory() as tmp_dir:
                 tmp_path = Path(tmp_dir)
+                config_path = tmp_path / "experiment_config.json"
+                config_path.write_text(self._config.model_dump_json(indent=2), encoding="utf-8")
+                self._tracker.log_artifact(config_path)
                 oof_path = tmp_path / "val_oof.parquet"
                 val_oof_df.write_parquet(oof_path)
                 self._tracker.log_artifact(oof_path)
@@ -91,52 +98,72 @@ class ExperimentPipeline:
                     self._tracker.log_artifact(artifact)
 
                 if self._config.generate_submission:
-                    sub_path, preds_path = self._generate_submission(
-                        feature_store, tmp_path
-                    )
+                    sub_path, preds_path = self._generate_submission(feature_store, tmp_path)
                     self._tracker.log_artifact(preds_path)
                     self._tracker.log_artifact(sub_path)
 
-            return val_score
-        finally:
-            self._tracker.end_run()
+        except BaseException as error:
+            try:
+                self._tracker.end_run(failed=True)
+            except Exception as tracking_error:
+                error.add_note(f"Could not mark the tracking run as failed: {tracking_error}")
+            raise
 
-    def _fit_and_evaluate(
-        self,
-        train_df: pl.DataFrame,
-        val_df: pl.DataFrame,
-        cols: list[str],
-    ) -> tuple[float, pl.DataFrame]:
-        train_sorted = train_df.sort("search_id")
-        val_sorted = val_df.sort("search_id")
+        self._tracker.end_run()
+        self._validation_predictions = val_oof_df
+        self._feature_importance = fi
+        return val_score
 
-        x_train = train_sorted.select(cols).to_numpy().astype(np.float64)
-        y_train = train_sorted["target"].to_numpy().astype(np.float64)
-        train_groups = self._compute_groups(train_sorted["search_id"])
-
-        x_val = val_sorted.select(cols).to_numpy().astype(np.float64)
-        y_val = val_sorted["target"].to_numpy().astype(np.float64)
-        val_groups = self._compute_groups(val_sorted["search_id"])
-
-        self._adapter.fit(
-            x_train=x_train,
-            y_train=y_train,
-            train_groups=train_groups,
-            x_val=x_val if self._config.use_validation_for_fit else None,
-            y_val=y_val if self._config.use_validation_for_fit else None,
-            val_groups=val_groups if self._config.use_validation_for_fit else None,
+    def prepare_data(self, feature_store: FeatureStore | None = None) -> PreparedRankingData:
+        """Build features for the configured split; fit transforms only on training data."""
+        feature_store = feature_store or FeatureStore(
+            config=self._config.features,
+            seed=self._config.split.seed,
+            cache_dir=self._config.data.cache_dir,
         )
-        val_preds = self._adapter.predict(x_val)
+        train_raw = self._loader.load_frame(self._config.data.train_path)
+        splitter = TimeGroupSplitter(
+            val_days=self._config.split.val_days,
+            sample_fraction=self._config.split.sample_fraction,
+            seed=self._config.split.seed,
+        )
+        train_df, val_df = splitter.split(splitter.sample_searches(train_raw))
+        if self._config.split.filter_zero_train_groups:
+            train_df = self._filter_zero_groups(train_df)
+        train_df = feature_store.fit_transform(train_df)
+        val_df = feature_store.transform(val_df)
+        cols = feature_store.feature_cols
+        train_sorted = train_df.sort("search_id")
+        val_sorted = val_df.sort("search_id", "item_id")
+        return PreparedRankingData(
+            x_train=train_sorted.select(cols).to_numpy().astype(np.float64),
+            y_train=train_sorted["target"].to_numpy().astype(np.float64),
+            train_groups=self._compute_groups(train_sorted["search_id"]),
+            x_val=val_sorted.select(cols).to_numpy().astype(np.float64),
+            y_val=val_sorted["target"].to_numpy().astype(np.float64),
+            val_groups=self._compute_groups(val_sorted["search_id"]),
+            validation_keys=val_sorted.select(["search_id", "item_id", "target"]),
+        )
+
+    def fit_prepared(self, data: PreparedRankingData) -> tuple[float, pl.DataFrame]:
+        """Fit this pipeline's adapter on prepared data and return NDCG and predictions."""
+        self._adapter.fit(
+            x_train=data.x_train,
+            y_train=data.y_train,
+            train_groups=data.train_groups,
+            x_val=data.x_val if self._config.use_validation_for_fit else None,
+            y_val=data.y_val if self._config.use_validation_for_fit else None,
+            val_groups=data.val_groups if self._config.use_validation_for_fit else None,
+        )
+        val_preds = self._adapter.predict(data.x_val)
 
         score = self._evaluator.evaluate(
-            search_ids=val_sorted["search_id"].to_numpy().astype(np.str_),
-            item_ids=val_sorted["item_id"].to_numpy().astype(np.str_),
-            targets=y_val,
+            search_ids=data.validation_keys["search_id"].to_numpy().astype(np.str_),
+            item_ids=data.validation_keys["item_id"].to_numpy().astype(np.str_),
+            targets=data.y_val,
             scores=val_preds,
         )
-        oof_df = val_sorted.select(["search_id", "item_id", "target"]).with_columns(
-            pl.Series("score", val_preds)
-        )
+        oof_df = data.validation_keys.with_columns(pl.Series("score", val_preds))
         return score, oof_df
 
     def _generate_submission(
