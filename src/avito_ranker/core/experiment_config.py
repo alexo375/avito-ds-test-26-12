@@ -23,6 +23,7 @@ class SplitConfig(BaseModel):
     sample_fraction: float = Field(default=1.0, gt=0.0, le=1.0)
     filter_zero_train_groups: bool = True
     seed: int = 42
+    end_day: int | None = None
 
 
 class FeatureConfig(BaseModel):

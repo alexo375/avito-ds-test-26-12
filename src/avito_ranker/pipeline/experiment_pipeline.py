@@ -64,6 +64,7 @@ class ExperimentPipeline:
                 {
                     **self._adapter.get_params(),
                     "val_days": self._config.split.val_days,
+                    "end_day": self._config.split.end_day,
                     "sample_fraction": self._config.split.sample_fraction,
                     "filter_zero_train_groups": self._config.split.filter_zero_train_groups,
                     "feature_views": ",".join(self._config.features.views),
@@ -122,12 +123,22 @@ class ExperimentPipeline:
             cache_dir=self._config.data.cache_dir,
         )
         train_raw = self._loader.load_frame(self._config.data.train_path)
+        if self._config.split.end_day is not None:
+            train_raw = train_raw.filter(pl.col("day") <= self._config.split.end_day)
         splitter = TimeGroupSplitter(
             val_days=self._config.split.val_days,
             sample_fraction=self._config.split.sample_fraction,
             seed=self._config.split.seed,
         )
-        train_df, val_df = splitter.split(splitter.sample_searches(train_raw))
+        sampled = splitter.sample_searches(train_raw)
+        if self._config.split.end_day is not None:
+            actual_end_day = sampled.select(pl.col("day").max()).item()
+            if actual_end_day != self._config.split.end_day:
+                raise ValueError(
+                    f"Requested end_day {self._config.split.end_day} is missing "
+                    f"from the sampled data (last day: {actual_end_day})"
+                )
+        train_df, val_df = splitter.split(sampled)
         if self._config.split.filter_zero_train_groups:
             train_df = self._filter_zero_groups(train_df)
         train_df = feature_store.fit_transform(train_df)

@@ -39,6 +39,7 @@ def test_runner_keeps_feature_importance_and_logs_it(tmp_path: Path) -> None:
     config.features.categorical_cols = []
     config.features.views = []
     config.model.params.update({"n_estimators": 2, "n_jobs": 1})
+    config.split.end_day = 2
     frame = pl.DataFrame(
         {
             "search_id": ["a", "a", "b", "b"],
@@ -54,5 +55,7 @@ def test_runner_keeps_feature_importance_and_logs_it(tmp_path: Path) -> None:
     assert experiment is not None
     run = client.search_runs([experiment.experiment_id])[0]
     assert run.info.status == "FINISHED"
+    assert run.data.params["end_day"] == "2"
     assert "pctr" in runner.feature_importances["test recorded run"]
-    assert "feature_importance.json" in [a.path for a in client.list_artifacts(run.info.run_id)]
+    artifacts = {a.path for a in client.list_artifacts(run.info.run_id)}
+    assert {"feature_importance.json", "experiment_config.json", "val_oof.parquet"} <= artifacts

@@ -14,15 +14,14 @@ from avito_ranker.core.experiment_config import (
     SplitConfig,
     TrackingConfig,
 )
+from avito_ranker.data.frame_data_loader import FrameDataLoader
 from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
 from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 from avito_ranker.tracking.null_tracker import NullTracker
 
 
 @pytest.mark.parametrize("use_validation_for_fit", [True, False])
-def test_experiment_pipeline_smoke(
-    tmp_path: Path, use_validation_for_fit: bool
-) -> None:
+def test_experiment_pipeline_smoke(tmp_path: Path, use_validation_for_fit: bool) -> None:
     train_path = tmp_path / "train.csv"
     df = pl.DataFrame(
         {
@@ -74,7 +73,7 @@ def test_compute_groups_rle_is_deterministic() -> None:
 def test_tracking_uri_uses_local_dotenv_and_respects_environment_override(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    original_config = Path(__file__).resolve().parents[1] / "configs" / "baselines" / "ridge.yaml"
+    original_config = Path(__file__).resolve().parents[2] / "configs" / "baselines" / "ridge.yaml"
     config_path = tmp_path / "configs" / "baselines" / original_config.name
     config_path.parent.mkdir(parents=True)
     config_path.write_text(original_config.read_text())
@@ -95,7 +94,7 @@ def test_tracking_uri_uses_local_dotenv_and_respects_environment_override(
 
 
 def test_pipeline_aborts_before_loading_data_if_mlflow_is_unreachable() -> None:
-    config_path = Path(__file__).resolve().parents[1] / "configs" / "baselines" / "ridge.yaml"
+    config_path = Path(__file__).resolve().parents[2] / "configs" / "baselines" / "ridge.yaml"
     config = ConfigLoader.load(config_path)
     pipeline = ExperimentPipeline(
         config, LinearRankerAdapter(), MlflowTracker("http://tracker:5000")
@@ -108,3 +107,34 @@ def test_pipeline_aborts_before_loading_data_if_mlflow_is_unreachable() -> None:
     ):
         pipeline.run()
     load_frame.assert_not_called()
+
+
+def test_end_day_must_be_present_in_sampled_data(tmp_path: Path) -> None:
+    frame = pl.DataFrame(
+        {
+            "search_id": ["a", "b", "c"],
+            "item_id": ["1", "2", "3"],
+            "day": [0, 1, 2],
+            "pctr": [0.1, 0.2, 0.3],
+            "target": [1, 1, 1],
+        }
+    )
+    config = ExperimentConfig(
+        data=DataConfig(
+            train_path=tmp_path / "unused",
+            test_path=tmp_path / "unused",
+            sample_submission_path=tmp_path / "unused",
+        ),
+        split=SplitConfig(val_days=1, end_day=3),
+        features=FeatureConfig(numeric_cols=["pctr"]),
+        model=ModelConfig(adapter="linear_ridge"),
+        tracking=TrackingConfig(enabled=False),
+    )
+    pipeline = ExperimentPipeline(
+        config, LinearRankerAdapter(), NullTracker(), FrameDataLoader(frame)
+    )
+    with pytest.raises(ValueError, match="Requested end_day 3 is missing"):
+        pipeline.prepare_data()
+    config.split.end_day = 2
+    prepared = pipeline.prepare_data()
+    assert prepared.validation_keys["search_id"].to_list() == ["c"]

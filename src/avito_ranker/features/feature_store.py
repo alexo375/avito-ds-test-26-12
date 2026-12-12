@@ -6,6 +6,8 @@ from avito_ranker.core.experiment_config import FeatureConfig
 from avito_ranker.core.interfaces import FeatureView
 from avito_ranker.features.bayesian_target_encoding_view import BayesianTargetEncodingView
 from avito_ranker.features.category_price_feature_view import CategoryPriceFeatureView
+from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
+from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
 from avito_ranker.features.search_group_feature_view import SearchGroupFeatureView
 from avito_ranker.features.text_stats_feature_view import TextStatsFeatureView
 from avito_ranker.features.tfidf_similarity_feature_view import TfidfSimilarityFeatureView
@@ -48,6 +50,8 @@ class FeatureStore:
         registry: dict[str, FeatureView] = {
             "search_group": SearchGroupFeatureView(),
             "text_stats": TextStatsFeatureView(),
+            "normalized_text": NormalizedTextFeatureView(),
+            "number_match": NumberMatchFeatureView(),
             "tfidf_sim": TfidfSimilarityFeatureView(),
             "user_history": UserHistoryFeatureView(),
             "category_price": CategoryPriceFeatureView(),

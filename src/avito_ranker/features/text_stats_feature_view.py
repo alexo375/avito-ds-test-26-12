@@ -38,8 +38,12 @@ class TextStatsFeatureView:
         staged = df.with_columns(
             q_clean.alias("_q_low"),
             t_clean.alias("_t_low"),
-            q_clean.str.split(" ").alias("_q_toks"),
-            t_clean.str.split(" ").alias("_t_toks"),
+            q_clean.str.split(" ")
+            .list.eval(pl.element().filter(pl.element() != ""))
+            .alias("_q_toks"),
+            t_clean.str.split(" ")
+            .list.eval(pl.element().filter(pl.element() != ""))
+            .alias("_t_toks"),
         )
         overlap = pl.col("_q_toks").list.set_intersection(pl.col("_t_toks")).list.len()
         union = pl.col("_q_toks").list.set_union(pl.col("_t_toks")).list.len().clip(lower_bound=1)
@@ -61,8 +65,10 @@ class TextStatsFeatureView:
             overlap.cast(pl.Float64).alias("qt_overlap_tokens"),
             (overlap / q_len).cast(pl.Float64).alias("qt_query_coverage"),
             (overlap / union).cast(pl.Float64).alias("qt_jaccard"),
-            pl.col("_t_low")
-            .str.contains(pl.col("_q_low"), literal=True)
+            (
+                (pl.col("_q_low").str.strip_chars().str.len_chars() > 0)
+                & pl.col("_t_low").str.contains(pl.col("_q_low"), literal=True)
+            )
             .cast(pl.Float64)
             .alias("qt_exact_substring"),
         ).drop(["_q_low", "_t_low", "_q_toks", "_t_toks"])

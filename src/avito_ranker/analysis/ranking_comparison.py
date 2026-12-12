@@ -29,13 +29,23 @@ class RankingComparison:
         ]
         return by_query.select("search_id").with_columns(pl.Series("ndcg", ndcg))
 
+    @staticmethod
+    def validate_candidates(
+        results: dict[str, tuple[float, float, pl.DataFrame]], baseline: str
+    ) -> None:
+        """Reject predictions whose candidate keys or labels differ from the baseline."""
+        keys = ["search_id", "item_id", "target"]
+        reference = results[baseline][2].select(keys).sort(keys)
+        for label, (_, _, predictions) in results.items():
+            if not predictions.select(keys).sort(keys).equals(reference):
+                raise ValueError(f"{label}: candidates or labels differ from {baseline}")
+
     def compare(
         self, results: dict[str, tuple[float, float, pl.DataFrame]], baseline: str
     ) -> pl.DataFrame:
         """Return scores and paired intervals; reject different candidates or labels."""
+        self.validate_candidates(results, baseline)
         reference_predictions = results[baseline][2]
-        keys = ["search_id", "item_id", "target"]
-        reference_keys = reference_predictions.select(keys).sort(keys)
         reference = self.query_scores(reference_predictions)
         if reference.is_empty():
             raise ValueError("No queries with a positive target")
@@ -45,8 +55,6 @@ class RankingComparison:
         )
         rows = []
         for label, (score, elapsed, predictions) in results.items():
-            if not predictions.select(keys).sort(keys).equals(reference_keys):
-                raise ValueError(f"{label}: candidates or labels differ from {baseline}")
             scores = self.query_scores(predictions)
             delta = scores["ndcg"].to_numpy() - reference["ndcg"].to_numpy()
             low, high = np.quantile(delta[indices].mean(axis=1), [0.025, 0.975])

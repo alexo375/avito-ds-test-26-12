@@ -12,7 +12,7 @@ from avito_ranker.tracking.run_config_exporter import RunConfigExporter
 def test_exported_config_is_portable_and_does_not_overwrite(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source_root = Path(__file__).resolve().parents[1]
+    source_root = Path(__file__).resolve().parents[2]
     config = ConfigLoader.load(source_root / "configs/baselines/catboost.yaml")
     config.model.params["iterations"] = 200
     config.use_validation_for_fit = False
