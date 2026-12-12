@@ -34,6 +34,13 @@ class FeatureConfig(BaseModel):
     views: list[str] = Field(default_factory=list)
     te_smoothing: float = Field(default=20.0, gt=0.0)
     te_folds: int = Field(default=5, ge=2)
+    embedder_model: str = "intfloat/multilingual-e5-small"
+    embedder_batch_size: int = Field(default=128, ge=1)
+    embedder_revision: str | None = None
+    embedder_device: str = "cuda"
+    embedder_query_prefix: str | None = None
+    embedder_title_prefix: str | None = None
+    embedder_chunk_rows: int = Field(default=4096, ge=1)
 
 
 class MetricConfig(BaseModel):

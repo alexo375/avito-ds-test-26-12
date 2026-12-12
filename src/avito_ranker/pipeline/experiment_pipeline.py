@@ -1,4 +1,6 @@
 import json
+import pickle
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,6 +11,9 @@ from numpy.typing import NDArray
 from avito_ranker.core.experiment_config import ExperimentConfig
 from avito_ranker.core.interfaces import ExperimentAdapter, ExperimentTracker
 from avito_ranker.core.ndcg_evaluator import NdcgEvaluator
+from avito_ranker.core.runtime_versions import runtime_versions
+from avito_ranker.core.source_fingerprint import source_fingerprint
+from avito_ranker.data.frame_fingerprint import frame_fingerprint
 from avito_ranker.data.polars_data_loader import PolarsDataLoader
 from avito_ranker.data.time_group_splitter import TimeGroupSplitter
 from avito_ranker.features.feature_store import FeatureStore
@@ -60,22 +65,53 @@ class ExperimentPipeline:
                 seed=self._config.split.seed,
                 cache_dir=self._config.data.cache_dir,
             )
-            self._tracker.log_params(
-                {
-                    **self._adapter.get_params(),
-                    "val_days": self._config.split.val_days,
-                    "end_day": self._config.split.end_day,
-                    "sample_fraction": self._config.split.sample_fraction,
-                    "filter_zero_train_groups": self._config.split.filter_zero_train_groups,
-                    "feature_views": ",".join(self._config.features.views),
-                    "n_features": len(feature_store.feature_cols),
-                    "seed": self._config.split.seed,
-                    "use_validation_for_fit": self._config.use_validation_for_fit,
-                }
-            )
+            raw_data = self._loader.load_frame(self._config.data.train_path)
+            params = {
+                **self._adapter.get_params(),
+                "val_days": self._config.split.val_days,
+                "end_day": self._config.split.end_day,
+                "sample_fraction": self._config.split.sample_fraction,
+                "filter_zero_train_groups": self._config.split.filter_zero_train_groups,
+                "feature_views": ",".join(self._config.features.views),
+                "n_features": len(feature_store.feature_cols),
+                "seed": self._config.split.seed,
+                "use_validation_for_fit": self._config.use_validation_for_fit,
+                "training_data_fingerprint": frame_fingerprint(raw_data),
+                "source_code_fingerprint": source_fingerprint(Path(__file__).resolve().parents[1]),
+            }
+            if "embedder" in self._config.features.views:
+                features = self._config.features
+                params.update(
+                    {
+                        "embedder_model": features.embedder_model,
+                        "embedder_revision": features.embedder_revision,
+                        "embedder_batch_size": features.embedder_batch_size,
+                        "embedder_chunk_rows": features.embedder_chunk_rows,
+                        "embedder_device": features.embedder_device,
+                        "embedder_query_prefix": features.embedder_query_prefix,
+                        "embedder_title_prefix": features.embedder_title_prefix,
+                    }
+                )
+                for package in (
+                    "sentence-transformers",
+                    "transformers",
+                    "torch",
+                    "numpy",
+                    "polars",
+                ):
+                    try:
+                        params[f"version_{package}"] = version(package)
+                    except PackageNotFoundError:
+                        params[f"version_{package}"] = "not-installed"
+            self._tracker.log_params(params)
 
-            prepared = self.prepare_data(feature_store)
+            prepared = self.prepare_data(feature_store, raw_data)
             val_score, val_oof_df = self.fit_prepared(prepared)
+            for epoch_metrics in getattr(self._adapter, "training_history", []):
+                self._tracker.log_metrics(
+                    {key: value for key, value in epoch_metrics.items() if key != "epoch"},
+                    step=int(epoch_metrics["epoch"]),
+                )
             self._tracker.log_metrics({self._config.metric.mlflow_key: val_score})
 
             with TemporaryDirectory() as tmp_dir:
@@ -83,6 +119,37 @@ class ExperimentPipeline:
                 config_path = tmp_path / "experiment_config.json"
                 config_path.write_text(self._config.model_dump_json(indent=2), encoding="utf-8")
                 self._tracker.log_artifact(config_path)
+                runtime = runtime_versions(
+                    [
+                        "catboost",
+                        "scikit-learn",
+                        "polars",
+                        "numpy",
+                        "sentence-transformers",
+                        "transformers",
+                        "torch",
+                    ]
+                )
+                runtime["source_code_fingerprint"] = source_fingerprint(
+                    Path(__file__).resolve().parents[1]
+                )
+                if "embedder" in self._config.features.views:
+                    import torch
+
+                    runtime["cuda"] = torch.version.cuda or "unavailable"
+                    runtime["gpu"] = (
+                        torch.cuda.get_device_name(self._config.features.embedder_device)
+                        if self._config.features.embedder_device.startswith("cuda")
+                        and torch.cuda.is_available()
+                        else "not-used"
+                    )
+                runtime_path = tmp_path / "runtime_versions.json"
+                runtime_path.write_text(json.dumps(runtime, indent=2), encoding="utf-8")
+                self._tracker.log_artifact(runtime_path)
+                feature_store_path = tmp_path / "feature_store.pkl"
+                with feature_store_path.open("wb") as file:
+                    pickle.dump(feature_store, file)
+                self._tracker.log_artifact(feature_store_path)
                 oof_path = tmp_path / "val_oof.parquet"
                 val_oof_df.write_parquet(oof_path)
                 self._tracker.log_artifact(oof_path)
@@ -115,14 +182,20 @@ class ExperimentPipeline:
         self._feature_importance = fi
         return val_score
 
-    def prepare_data(self, feature_store: FeatureStore | None = None) -> PreparedRankingData:
+    def prepare_data(
+        self, feature_store: FeatureStore | None = None, raw_data: pl.DataFrame | None = None
+    ) -> PreparedRankingData:
         """Build features for the configured split; fit transforms only on training data."""
         feature_store = feature_store or FeatureStore(
             config=self._config.features,
             seed=self._config.split.seed,
             cache_dir=self._config.data.cache_dir,
         )
-        train_raw = self._loader.load_frame(self._config.data.train_path)
+        train_raw = (
+            raw_data
+            if raw_data is not None
+            else self._loader.load_frame(self._config.data.train_path)
+        )
         if self._config.split.end_day is not None:
             train_raw = train_raw.filter(pl.col("day") <= self._config.split.end_day)
         splitter = TimeGroupSplitter(

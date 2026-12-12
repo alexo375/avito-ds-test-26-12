@@ -30,8 +30,9 @@ class RunConfigExporter:
             raise ValueError("The run is not an individual model experiment")
         data = config.model_dump(mode="json")
         if "embedder" not in data["features"]["views"]:
-            data["features"].pop("embedder_model", None)
-            data["features"].pop("embedder_batch_size", None)
+            for key in list(data["features"]):
+                if key.startswith("embedder_"):
+                    del data["features"][key]
         if run.data.params["adapter"] != config.model.adapter:
             raise ValueError("The logged adapter does not match the run configuration")
         effective = AdapterFactory.create(config.model).get_params()

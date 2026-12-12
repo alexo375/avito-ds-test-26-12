@@ -1,0 +1,27 @@
+base_config: champions/catboost.yaml
+experiment_name: avito-search-embeddings
+cache_subdir: embedding-research-v2
+chunk_rows: 4096
+device: cuda
+models:
+  e5:
+    name: intfloat/multilingual-e5-small
+    revision: 614241f622f53c4eeff9890bdc4f31cfecc418b3
+    label: E5
+    batch_size: 256
+    query_prefix: "query: "
+    title_prefix: "passage: "
+  bge:
+    name: BAAI/bge-m3
+    revision: 5617a9f61b028005a4858fdac845db406aefb181
+    label: BGE-M3
+    batch_size: 64
+    query_prefix: ""
+    title_prefix: ""
+  rubert:
+    name: cointegrated/rubert-tiny2
+    revision: e8ed3b0c8bbf4fb6984c3de043bf7d2f4e5969ae
+    label: rubert-tiny2
+    batch_size: 256
+    query_prefix: ""
+    title_prefix: ""

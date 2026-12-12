@@ -11,6 +11,7 @@ class MlflowTracker:
 
     def __init__(self, tracking_uri: str) -> None:
         self._tracking_uri = tracking_uri
+        self.run_id: str | None = None
 
     def start_run(self, experiment_name: str, run_name: str | None = None) -> None:
         """Create or select experiment and start an MLflow run."""
@@ -20,7 +21,8 @@ class MlflowTracker:
                     pass
             mlflow.set_tracking_uri(self._tracking_uri)
             mlflow.set_experiment(experiment_name)
-            mlflow.start_run(run_name=run_name)
+            run = mlflow.start_run(run_name=run_name)
+            self.run_id = run.info.run_id
         except Exception as error:
             raise RuntimeError(
                 f"Could not start an MLflow run at {self._tracking_uri}. "

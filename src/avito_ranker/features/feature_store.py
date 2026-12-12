@@ -6,6 +6,8 @@ from avito_ranker.core.experiment_config import FeatureConfig
 from avito_ranker.core.interfaces import FeatureView
 from avito_ranker.features.bayesian_target_encoding_view import BayesianTargetEncodingView
 from avito_ranker.features.category_price_feature_view import CategoryPriceFeatureView
+from avito_ranker.features.embedder_feature_view import EmbedderFeatureView
+from avito_ranker.features.embedding_group_feature_view import EmbeddingGroupFeatureView
 from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
 from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
 from avito_ranker.features.search_group_feature_view import SearchGroupFeatureView
@@ -45,6 +47,12 @@ class FeatureStore:
             out = view.transform(out)
         return out
 
+    def set_cache_dir(self, cache_dir: Path) -> None:
+        """Set the local embedding cache directory for subsequent transformations."""
+        for view in self._views:
+            if isinstance(view, EmbedderFeatureView):
+                view.set_cache_dir(cache_dir)
+
     @staticmethod
     def _build_views(config: FeatureConfig, seed: int, cache_dir: Path) -> list[FeatureView]:
         registry: dict[str, FeatureView] = {
@@ -55,12 +63,28 @@ class FeatureStore:
             "tfidf_sim": TfidfSimilarityFeatureView(),
             "user_history": UserHistoryFeatureView(),
             "category_price": CategoryPriceFeatureView(),
+            "embedder": EmbedderFeatureView(
+                model_name=config.embedder_model,
+                batch_size=config.embedder_batch_size,
+                cache_dir=cache_dir,
+                revision=config.embedder_revision,
+                device=config.embedder_device,
+                query_prefix=config.embedder_query_prefix,
+                title_prefix=config.embedder_title_prefix,
+                chunk_rows=config.embedder_chunk_rows,
+            ),
+            "embedding_group": EmbeddingGroupFeatureView(config.embedder_model),
             "bayesian_te": BayesianTargetEncodingView(
                 smoothing=config.te_smoothing,
                 n_folds=config.te_folds,
                 seed=seed,
             ),
         }
+        if "embedding_group" in config.views and (
+            "embedder" not in config.views
+            or config.views.index("embedding_group") < config.views.index("embedder")
+        ):
+            raise ValueError("embedding_group requires embedder before it")
         views: list[FeatureView] = []
         for name in config.views:
             if name not in registry:

@@ -19,6 +19,7 @@ class TabularExperimentRunner:
         self._seed = seed
         self._tracking = tracking
         self.feature_importances: dict[str, dict[str, float]] = {}
+        self.last_run_id: str | None = None
 
     def config(self, name: str, run_name: str, fraction: float = 1.0) -> ExperimentConfig:
         """Load a model configuration and apply the tabular comparison protocol."""
@@ -50,11 +51,14 @@ class TabularExperimentRunner:
             if config.tracking.enabled
             else NullTracker()
         )
+        self.last_run_id = None
         if config.tracking.run_name:
             self.feature_importances.pop(config.tracking.run_name, None)
         pipeline = ExperimentPipeline(config, AdapterFactory.create(config.model), tracker, loader)
         started = perf_counter()
         score = pipeline.run()
+        if isinstance(tracker, MlflowTracker):
+            self.last_run_id = tracker.run_id
         if pipeline.feature_importance is not None and config.tracking.run_name:
             self.feature_importances[config.tracking.run_name] = pipeline.feature_importance
         return score, perf_counter() - started, pipeline.validation_predictions
