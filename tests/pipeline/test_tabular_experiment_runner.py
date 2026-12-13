@@ -4,7 +4,7 @@ import polars as pl
 from mlflow import MlflowClient
 
 from avito_ranker.data.frame_data_loader import FrameDataLoader
-from avito_ranker.pipeline.tabular_experiment_runner import TabularExperimentRunner
+from avito_ranker.pipeline.research.tabular_experiment_runner import TabularExperimentRunner
 
 
 def test_runner_configures_and_runs_baseline_without_tracking() -> None:

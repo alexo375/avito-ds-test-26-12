@@ -5,7 +5,7 @@ import pytest
 from mlflow import MlflowClient
 
 from avito_ranker.adapters.adapter_factory import AdapterFactory
-from avito_ranker.analysis.validation_run_loader import ValidationRunLoader
+from avito_ranker.analysis.ranking.validation_run_loader import ValidationRunLoader
 from avito_ranker.core.experiment_config import ConfigLoader
 from avito_ranker.data.frame_fingerprint import frame_fingerprint
 
@@ -64,7 +64,7 @@ def test_load_checks_real_mlflow_artifacts_and_validation_population(tmp_path: P
 
 
 def test_blend_runner_tracks_inputs_and_predictions(tmp_path: Path) -> None:
-    from avito_ranker.pipeline.blend_experiment_runner import BlendExperimentRunner
+    from avito_ranker.pipeline.research.blend_experiment_runner import BlendExperimentRunner
 
     uri = f"sqlite:///{tmp_path / 'blends.db'}"
     frame = pl.DataFrame(

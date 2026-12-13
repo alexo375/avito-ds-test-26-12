@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.features.embedding_group_feature_view import EmbeddingGroupFeatureView
+from avito_ranker.features.embeddings.embedding_group_feature_view import EmbeddingGroupFeatureView
 
 
 def test_group_similarity_features_respect_query_boundaries_and_ties() -> None:

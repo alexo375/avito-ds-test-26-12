@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.ranking_comparison import RankingComparison
-from avito_ranker.analysis.text_diagnostics import TextDiagnostics
+from avito_ranker.analysis.ranking.ranking_comparison import RankingComparison
+from avito_ranker.analysis.text.text_diagnostics import TextDiagnostics
 
 
 def test_changed_examples_include_distinct_queries_and_targets() -> None:

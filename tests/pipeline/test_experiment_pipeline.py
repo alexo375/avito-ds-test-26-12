@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 from mlflow import MlflowClient
 
-from avito_ranker.adapters.linear_ranker_adapter import LinearRankerAdapter
+from avito_ranker.adapters.baselines.linear_ranker_adapter import LinearRankerAdapter
 from avito_ranker.core.experiment_config import (
     ConfigLoader,
     DataConfig,
@@ -18,7 +18,7 @@ from avito_ranker.core.experiment_config import (
     TrackingConfig,
 )
 from avito_ranker.data.frame_data_loader import FrameDataLoader
-from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
+from avito_ranker.pipeline.experiments.experiment_pipeline import ExperimentPipeline
 from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 from avito_ranker.tracking.null_tracker import NullTracker
 

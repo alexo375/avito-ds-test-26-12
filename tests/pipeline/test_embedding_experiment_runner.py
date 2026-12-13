@@ -9,7 +9,7 @@ from mlflow import MlflowClient
 from avito_ranker.core.runtime_versions import runtime_versions
 from avito_ranker.core.source_fingerprint import source_fingerprint
 from avito_ranker.data.frame_fingerprint import frame_fingerprint
-from avito_ranker.pipeline.embedding_experiment_runner import EmbeddingExperimentRunner
+from avito_ranker.pipeline.research.embedding_experiment_runner import EmbeddingExperimentRunner
 
 
 def test_embedding_variants_keep_champion_features_and_use_fresh_cache() -> None:

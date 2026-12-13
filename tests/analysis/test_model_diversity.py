@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.model_diversity import ModelDiversity
-from avito_ranker.analysis.ranking_comparison import RankingComparison
+from avito_ranker.analysis.ranking.model_diversity import ModelDiversity
+from avito_ranker.analysis.ranking.ranking_comparison import RankingComparison
 
 
 def test_query_wins_and_losses_are_paired() -> None:

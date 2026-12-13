@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 from numpy.typing import NDArray
 
-from avito_ranker.features.embedder_feature_view import EmbedderFeatureView
+from avito_ranker.features.embeddings.embedder_feature_view import EmbedderFeatureView
 
 
 def test_embedder_cache_tracks_the_order_and_content_of_rows(

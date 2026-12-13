@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from avito_ranker.pipeline.text_experiment_runner import TextExperimentRunner
+from avito_ranker.pipeline.research.text_experiment_runner import TextExperimentRunner
 
 
 @pytest.mark.parametrize(

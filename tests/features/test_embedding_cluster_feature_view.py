@@ -1,9 +1,13 @@
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
 
-from avito_ranker.features.embedding_cluster_feature_view import EmbeddingClusterFeatureView
-from avito_ranker.features.title_embedding_cache import TitleEmbeddingCache
+from avito_ranker.features.clustering.embedding_cluster_feature_view import (
+    EmbeddingClusterFeatureView,
+)
+from avito_ranker.features.embeddings.title_embedding_cache import TitleEmbeddingCache
 
 
 class Encoder:
@@ -11,7 +15,7 @@ class Encoder:
         return np.array([[float(len(text)), float(sum(map(ord, text)) % 100)] for text in texts])
 
 
-def test_fits_train_titles_and_requires_cached_validation_titles(tmp_path) -> None:
+def test_fits_train_titles_and_requires_cached_validation_titles(tmp_path: Path) -> None:
     identity = {"model": "sample", "revision": "v1", "prefix": ""}
     path = tmp_path / "cache.sqlite"
     cache = TitleEmbeddingCache(path, identity)

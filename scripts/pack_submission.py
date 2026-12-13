@@ -3,52 +3,12 @@
 import argparse
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import polars as pl
 
-from avito_ranker.pipeline.submission_packer import pack_submission as encode_top10
+from avito_ranker.pipeline.submission.submission_packer import align_predictions, pack_submission
 
 CANDIDATE_KEY = ["search_id", "item_id"]
-
-
-def pack_submission(candidates):
-    return encode_top10(pl.from_pandas(candidates))
-
-
-def align_predictions(test_keys, predictions):
-    if (
-        list(predictions.columns).count("score") != 1
-        or set(predictions.columns) != {*CANDIDATE_KEY, "score"}
-        or len(predictions.columns) != 3
-    ):
-        raise ValueError("Ожидаются ровно три колонки: search_id,item_id,score")
-    for frame in (test_keys, predictions):
-        if (
-            frame.empty
-            or frame[CANDIDATE_KEY].isna().any().any()
-            or frame[CANDIDATE_KEY].eq("").any().any()
-        ):
-            raise ValueError("Ожидаются непустые идентификаторы")
-        if frame.duplicated(CANDIDATE_KEY).any():
-            raise ValueError("Пара search_id,item_id повторяется")
-    numeric = pd.to_numeric(predictions["score"], errors="coerce").to_numpy(
-        dtype=float, na_value=np.nan
-    )
-    if not np.isfinite(numeric).all():
-        raise ValueError("Каждый score должен быть конечным числом")
-    if len(predictions) != len(test_keys):
-        raise ValueError("Число пар в ответе отличается от test")
-    merged = test_keys[CANDIDATE_KEY].merge(
-        predictions.assign(score=numeric),
-        on=CANDIDATE_KEY,
-        how="left",
-        sort=False,
-        validate="one_to_one",
-    )
-    if merged.score.isna().any():
-        raise ValueError("Наборы пар в test и ответе различаются")
-    return merged
 
 
 def main():
@@ -65,7 +25,7 @@ def main():
         scores = pd.read_csv(
             args.submission, dtype=types, keep_default_na=False, float_precision="round_trip"
         )
-        compact = pack_submission(align_predictions(keys, scores))
+        compact = pack_submission(align_predictions(pl.from_pandas(keys), pl.from_pandas(scores)))
         with args.output.open("x", encoding="ascii") as output:
             output.write(compact)
     except (ValueError, OSError, EOFError) as error:

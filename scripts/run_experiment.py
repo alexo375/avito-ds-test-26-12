@@ -4,7 +4,7 @@ from pathlib import Path
 from avito_ranker.adapters.adapter_factory import AdapterFactory
 from avito_ranker.core.experiment_config import ConfigLoader
 from avito_ranker.core.interfaces import ExperimentTracker
-from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
+from avito_ranker.pipeline.experiments.experiment_pipeline import ExperimentPipeline
 from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 from avito_ranker.tracking.null_tracker import NullTracker
 

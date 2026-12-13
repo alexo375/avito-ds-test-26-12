@@ -2,7 +2,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.ranking_comparison import RankingComparison
+from avito_ranker.analysis.ranking.ranking_comparison import RankingComparison
 from avito_ranker.core.ndcg_evaluator import NdcgEvaluator
 
 

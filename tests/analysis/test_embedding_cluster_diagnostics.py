@@ -1,9 +1,13 @@
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.embedding_cluster_diagnostics import EmbeddingClusterDiagnostics
-from avito_ranker.features.title_embedding_cache import TitleEmbeddingCache
+from avito_ranker.analysis.clustering.embedding_cluster_diagnostics import (
+    EmbeddingClusterDiagnostics,
+)
+from avito_ranker.features.embeddings.title_embedding_cache import TitleEmbeddingCache
 
 
 class Encoder:
@@ -11,7 +15,7 @@ class Encoder:
         return np.array([[len(t), sum(map(ord, t)) % 100] for t in texts], dtype=np.float32)
 
 
-def test_diagnostics_uses_only_training_searches_with_actions(tmp_path) -> None:
+def test_diagnostics_uses_only_training_searches_with_actions(tmp_path: Path) -> None:
     frame = pl.DataFrame(
         {
             "day": [1, 1, 1, 1, 1, 2],

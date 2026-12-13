@@ -1,23 +1,25 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
 
 from avito_ranker.core.experiment_config import FeatureConfig
 from avito_ranker.core.interfaces import FeatureView
-from avito_ranker.features.bayesian_target_encoding_view import BayesianTargetEncodingView
-from avito_ranker.features.category_price_feature_view import CategoryPriceFeatureView
-from avito_ranker.features.cluster_feature_view import ClusterFeatureView
-from avito_ranker.features.embedder_feature_view import EmbedderFeatureView
-from avito_ranker.features.embedding_cache_identity import embedding_cache_identity
-from avito_ranker.features.embedding_cluster_feature_view import EmbeddingClusterFeatureView
-from avito_ranker.features.embedding_group_feature_view import EmbeddingGroupFeatureView
-from avito_ranker.features.model_code_feature_view import ModelCodeFeatureView
-from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
-from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
-from avito_ranker.features.search_group_feature_view import SearchGroupFeatureView
-from avito_ranker.features.text_stats_feature_view import TextStatsFeatureView
-from avito_ranker.features.tfidf_similarity_feature_view import TfidfSimilarityFeatureView
-from avito_ranker.features.user_history_feature_view import UserHistoryFeatureView
+from avito_ranker.features.clustering.cluster_feature_view import ClusterFeatureView
+from avito_ranker.features.clustering.embedding_cluster_feature_view import (
+    EmbeddingClusterFeatureView,
+)
+from avito_ranker.features.embeddings.embedder_feature_view import EmbedderFeatureView
+from avito_ranker.features.embeddings.embedding_cache_identity import embedding_cache_identity
+from avito_ranker.features.embeddings.embedding_group_feature_view import EmbeddingGroupFeatureView
+from avito_ranker.features.tabular.bayesian_target_encoding_view import BayesianTargetEncodingView
+from avito_ranker.features.tabular.category_price_feature_view import CategoryPriceFeatureView
+from avito_ranker.features.tabular.search_group_feature_view import SearchGroupFeatureView
+from avito_ranker.features.tabular.user_history_feature_view import UserHistoryFeatureView
+from avito_ranker.features.text.normalized_text_feature_view import NormalizedTextFeatureView
+from avito_ranker.features.text.number_match_feature_view import NumberMatchFeatureView
+from avito_ranker.features.text.text_stats_feature_view import TextStatsFeatureView
+from avito_ranker.features.text.tfidf_similarity_feature_view import TfidfSimilarityFeatureView
 
 
 class FeatureStore:
@@ -59,22 +61,21 @@ class FeatureStore:
 
     @staticmethod
     def _build_views(config: FeatureConfig, seed: int, cache_dir: Path) -> list[FeatureView]:
-        registry: dict[str, FeatureView] = {
-            "search_group": SearchGroupFeatureView(),
-            "text_stats": TextStatsFeatureView(),
-            "normalized_text": NormalizedTextFeatureView(),
-            "number_match": NumberMatchFeatureView(),
-            "model_code": ModelCodeFeatureView(),
-            "tfidf_sim": TfidfSimilarityFeatureView(),
-            "user_history": UserHistoryFeatureView(),
-            "category_price": CategoryPriceFeatureView(),
-            "cluster": ClusterFeatureView(
+        registry: dict[str, Callable[[], FeatureView]] = {
+            "search_group": lambda: SearchGroupFeatureView(),
+            "text_stats": lambda: TextStatsFeatureView(),
+            "normalized_text": lambda: NormalizedTextFeatureView(),
+            "number_match": lambda: NumberMatchFeatureView(),
+            "tfidf_sim": lambda: TfidfSimilarityFeatureView(),
+            "user_history": lambda: UserHistoryFeatureView(),
+            "category_price": lambda: CategoryPriceFeatureView(),
+            "cluster": lambda: ClusterFeatureView(
                 k_list=tuple(config.cluster_k_list),
                 n_components=config.cluster_n_components,
                 max_features=config.cluster_max_features,
                 seed=seed,
             ),
-            "embedder": EmbedderFeatureView(
+            "embedder": lambda: EmbedderFeatureView(
                 model_name=config.embedder_model,
                 batch_size=config.embedder_batch_size,
                 cache_dir=cache_dir,
@@ -84,8 +85,8 @@ class FeatureStore:
                 title_prefix=config.embedder_title_prefix,
                 chunk_rows=config.embedder_chunk_rows,
             ),
-            "embedding_group": EmbeddingGroupFeatureView(config.embedder_model),
-            "bayesian_te": BayesianTargetEncodingView(
+            "embedding_group": lambda: EmbeddingGroupFeatureView(config.embedder_model),
+            "bayesian_te": lambda: BayesianTargetEncodingView(
                 smoothing=config.te_smoothing,
                 n_folds=config.te_folds,
                 seed=seed,
@@ -106,12 +107,12 @@ class FeatureStore:
             identity = embedding_cache_identity(
                 config.embedder_model, config.embedder_revision, config.embedder_title_prefix
             )
-            registry["embedding_cluster"] = EmbeddingClusterFeatureView(
+            registry["embedding_cluster"] = lambda: EmbeddingClusterFeatureView(
                 cache_dir / "title_embeddings.sqlite", identity, config.cluster_k_list[0], seed
             )
         views: list[FeatureView] = []
         for name in config.views:
             if name not in registry:
                 raise ValueError(f"Unknown feature view: {name}")
-            views.append(registry[name])
+            views.append(registry[name]())
         return views

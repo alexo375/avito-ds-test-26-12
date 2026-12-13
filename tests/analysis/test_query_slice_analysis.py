@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.query_slice_analysis import QuerySliceAnalysis
-from avito_ranker.analysis.ranking_comparison import RankingComparison
+from avito_ranker.analysis.ranking.ranking_comparison import RankingComparison
+from avito_ranker.analysis.text.query_slice_analysis import QuerySliceAnalysis
 
 
 def test_query_slices_use_paired_positive_searches() -> None:

@@ -2,8 +2,8 @@ import polars as pl
 import pytest
 
 from avito_ranker.core.experiment_config import FeatureConfig
-from avito_ranker.features.bayesian_target_encoding_view import BayesianTargetEncodingView
 from avito_ranker.features.feature_store import FeatureStore
+from avito_ranker.features.tabular.bayesian_target_encoding_view import BayesianTargetEncodingView
 
 
 def _make_sample_df() -> pl.DataFrame:

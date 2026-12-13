@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.forest_stacker import ForestStacker
+from avito_ranker.analysis.stacking.forest_stacker import ForestStacker
 
 
 def test_forest_stacker_aligns_candidates_and_rejects_bad_labels() -> None:

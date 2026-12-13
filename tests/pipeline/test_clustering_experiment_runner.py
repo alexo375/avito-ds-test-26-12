@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from avito_ranker.pipeline.clustering_experiment_runner import ClusteringExperimentRunner
+from avito_ranker.pipeline.research.clustering_experiment_runner import ClusteringExperimentRunner
 
 
 def test_variants_keep_base_model_and_separate_tracking() -> None:

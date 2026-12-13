@@ -1,8 +1,10 @@
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
 
-from avito_ranker.features.title_embedding_cache import TitleEmbeddingCache
+from avito_ranker.features.embeddings.title_embedding_cache import TitleEmbeddingCache
 
 
 class Encoder:
@@ -14,7 +16,7 @@ class Encoder:
         return np.array([[float(len(text)), float(sum(map(ord, text)))] for text in texts])
 
 
-def test_cache_reuses_unique_titles_and_checks_identity(tmp_path) -> None:
+def test_cache_reuses_unique_titles_and_checks_identity(tmp_path: Path) -> None:
     encoder = Encoder()
     path = tmp_path / "cache.db"
     cache = TitleEmbeddingCache(path, {"model": "model", "revision": "pinned", "prefix": ""})
@@ -32,7 +34,7 @@ def test_cache_reuses_unique_titles_and_checks_identity(tmp_path) -> None:
         TitleEmbeddingCache(path, {"model": "different", "revision": "pinned", "prefix": ""})
 
 
-def test_interrupted_encoding_keeps_only_completed_chunks(tmp_path) -> None:
+def test_interrupted_encoding_keeps_only_completed_chunks(tmp_path: Path) -> None:
     class InterruptedEncoder(Encoder):
         def encode(self, texts: list[str], **kwargs: object) -> np.ndarray:
             if self.calls == 1:

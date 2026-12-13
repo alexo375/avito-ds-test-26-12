@@ -1,9 +1,9 @@
 import numpy as np
 
-from avito_ranker.adapters.catboost_ranker_adapter import CatBoostRankerAdapter
-from avito_ranker.adapters.lgbm_ranker_adapter import LgbRankerAdapter
-from avito_ranker.adapters.logistic_ranker_adapter import LogisticRankerAdapter
-from avito_ranker.adapters.xgb_ranker_adapter import XgbRankerAdapter
+from avito_ranker.adapters.baselines.logistic_ranker_adapter import LogisticRankerAdapter
+from avito_ranker.adapters.trees.catboost_ranker_adapter import CatBoostRankerAdapter
+from avito_ranker.adapters.trees.lgbm_ranker_adapter import LgbRankerAdapter
+from avito_ranker.adapters.trees.xgb_ranker_adapter import XgbRankerAdapter
 from avito_ranker.core.interfaces import ExperimentAdapter
 
 

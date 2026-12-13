@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.cluster_diagnostics import ClusterDiagnostics
+from avito_ranker.analysis.clustering.cluster_diagnostics import ClusterDiagnostics
 
 
 def test_diagnostics_use_unique_nonempty_past_titles_and_exclude_future() -> None:

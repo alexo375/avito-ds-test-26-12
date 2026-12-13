@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.features.cluster_feature_view import ClusterFeatureView
+from avito_ranker.features.clustering.cluster_feature_view import ClusterFeatureView
 
 
 def test_clustering_requires_fit_and_produces_features_for_new_titles() -> None:

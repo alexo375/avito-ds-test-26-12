@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.rank_stacking import RankStacking
+from avito_ranker.analysis.stacking.rank_stacking import RankStacking
 
 
 def test_stacker_aligns_candidates_and_rejects_mismatches() -> None:

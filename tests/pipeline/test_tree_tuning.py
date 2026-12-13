@@ -10,8 +10,8 @@ from avito_ranker.adapters.adapter_factory import AdapterFactory
 from avito_ranker.core.experiment_config import ConfigLoader
 from avito_ranker.data.frame_data_loader import FrameDataLoader
 from avito_ranker.features.feature_store import FeatureStore
-from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
-from avito_ranker.pipeline.tree_tuning import TreeTuning
+from avito_ranker.pipeline.experiments.experiment_pipeline import ExperimentPipeline
+from avito_ranker.pipeline.research.tree_tuning import TreeTuning
 from avito_ranker.tracking.null_tracker import NullTracker
 
 

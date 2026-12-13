@@ -11,7 +11,7 @@ from avito_ranker.core.experiment_config import (
     SplitConfig,
     TrackingConfig,
 )
-from avito_ranker.pipeline.temporal_score_generator import TemporalScoreGenerator
+from avito_ranker.pipeline.neural.temporal_score_generator import TemporalScoreGenerator
 
 
 def test_temporal_scores_use_only_earlier_labels(tmp_path: Path) -> None:

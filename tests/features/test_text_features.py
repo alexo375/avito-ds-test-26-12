@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
-from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
-from avito_ranker.features.text_stats_feature_view import TextStatsFeatureView
+from avito_ranker.features.text.normalized_text_feature_view import NormalizedTextFeatureView
+from avito_ranker.features.text.number_match_feature_view import NumberMatchFeatureView
+from avito_ranker.features.text.text_stats_feature_view import TextStatsFeatureView
 
 
 def test_text_stats_handles_empty_and_repeated_spaces() -> None:

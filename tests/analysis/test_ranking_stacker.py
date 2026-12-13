@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.ranking_stacker import RankingStacker
+from avito_ranker.analysis.stacking.ranking_stacker import RankingStacker
 
 
 def test_ranking_stacker_groups_queries_and_validates_alignment() -> None:

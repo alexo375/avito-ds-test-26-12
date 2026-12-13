@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from avito_ranker.analysis.prediction_blender import PredictionBlender
+from avito_ranker.analysis.ranking.prediction_blender import PredictionBlender
 
 
 def test_blend_normalizes_per_query_and_handles_ties() -> None:

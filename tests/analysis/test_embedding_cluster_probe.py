@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 
-from avito_ranker.analysis.embedding_cluster_probe import EmbeddingClusterProbe
+from avito_ranker.analysis.clustering.embedding_cluster_probe import EmbeddingClusterProbe
 
 
 class SampleEncoder:
@@ -9,7 +11,7 @@ class SampleEncoder:
         return np.array([[float(len(text)), float(sum(map(ord, text)) % 100)] for text in texts])
 
 
-def test_probe_saves_only_distinct_past_titles(tmp_path) -> None:
+def test_probe_saves_only_distinct_past_titles(tmp_path: Path) -> None:
     frame = pl.DataFrame(
         {"day": [0, 0, 1, 1, 3], "title": ["one", "one", "two", "three", "future"]}
     )

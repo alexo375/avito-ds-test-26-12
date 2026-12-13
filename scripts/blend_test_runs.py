@@ -7,11 +7,11 @@ from tempfile import TemporaryDirectory
 
 import polars as pl
 from mlflow import MlflowClient
-from pack_submission import align_predictions, pack_submission
 
-from avito_ranker.analysis.prediction_blender import PredictionBlender
+from avito_ranker.analysis.ranking.prediction_blender import PredictionBlender
 from avito_ranker.core.experiment_config import ConfigLoader
 from avito_ranker.data.polars_data_loader import PolarsDataLoader
+from avito_ranker.pipeline.submission.submission_packer import align_predictions, pack_submission
 from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 
 
@@ -31,7 +31,6 @@ def main() -> None:
     client = MlflowClient(tracking_uri=config.tracking.tracking_uri)
     keys = ["search_id", "item_id"]
     candidates = PolarsDataLoader().load_frame(config.data.sample_submission_path).select(keys)
-    canonical = candidates.to_pandas()
     tracker = MlflowTracker(config.tracking.tracking_uri)
     with TemporaryDirectory() as directory:
         predictions = {}
@@ -44,23 +43,15 @@ def main() -> None:
             artifact = client.download_artifacts(run_id, "test_preds.parquet", str(source_dir))
             predictions[run_id] = pl.read_parquet(artifact).with_columns(pl.lit(0).alias("target"))
         blend = PredictionBlender().blend(predictions, weights, "rank").drop("target")
-        aligned = align_predictions(canonical, blend.to_pandas())
+        aligned = align_predictions(candidates, blend)
         csv_path = Path(directory) / "submission.csv"
         packed_path = Path(directory) / "submission-top10.txt"
-        aligned.to_csv(csv_path, index=False)
+        aligned.write_csv(csv_path)
         packed_path.write_text(pack_submission(aligned), encoding="ascii")
-        tracker.start_run(config.tracking.experiment_name, args.name)
-        try:
+        with tracker.run(config.tracking.experiment_name, args.name):
             tracker.log_params({"method": "rank", "source_weights": json.dumps(weights)})
             tracker.log_artifact(csv_path)
             tracker.log_artifact(packed_path)
-        except BaseException as error:
-            try:
-                tracker.end_run(failed=True)
-            except Exception as tracking_error:
-                error.add_note(f"Could not mark tracking run as failed: {tracking_error}")
-            raise
-        tracker.end_run()
     print(f"MLflow run_id: {tracker.run_id}")
 
 

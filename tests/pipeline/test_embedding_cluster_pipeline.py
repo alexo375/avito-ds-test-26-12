@@ -7,9 +7,9 @@ from mlflow import MlflowClient
 from avito_ranker.adapters.adapter_factory import AdapterFactory
 from avito_ranker.core.experiment_config import ConfigLoader
 from avito_ranker.data.frame_data_loader import FrameDataLoader
-from avito_ranker.features.embedding_cache_identity import embedding_cache_identity
-from avito_ranker.features.title_embedding_cache import TitleEmbeddingCache
-from avito_ranker.pipeline.experiment_pipeline import ExperimentPipeline
+from avito_ranker.features.embeddings.embedding_cache_identity import embedding_cache_identity
+from avito_ranker.features.embeddings.title_embedding_cache import TitleEmbeddingCache
+from avito_ranker.pipeline.experiments.experiment_pipeline import ExperimentPipeline
 from avito_ranker.tracking.mlflow_tracker import MlflowTracker
 
 

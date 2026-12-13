@@ -1,7 +1,7 @@
 import polars as pl
 
-from avito_ranker.adapters.pctr_baseline_adapter import PctrBaselineAdapter
-from avito_ranker.pipeline.top_k_reranker import TopKReranker
+from avito_ranker.adapters.baselines.pctr_baseline_adapter import PctrBaselineAdapter
+from avito_ranker.pipeline.neural.top_k_reranker import TopKReranker
 
 
 def test_reranker_preserves_candidates_and_tail_order() -> None:
