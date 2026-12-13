@@ -1,0 +1,21 @@
+depth: 20
+features:
+  - pctr
+  - price
+  - item_age_days
+  - user_views_7d
+  - user_item_views_7d
+  - user_logcat_views_7d
+  - user_logcat_view_share_7d
+  - price_vs_user_logcat_median_7d
+model:
+  adapter: mlp_ranker
+  params:
+    hidden_dims: [32]
+    loss: listnet
+    dropout: 0.1
+    lr: 0.001
+    epochs: 8
+    groups_per_batch: 128
+    device: cuda
+    seed: 42

@@ -38,4 +38,8 @@ class AdapterFactory:
             from avito_ranker.adapters.xgb_ranker_adapter import XgbRankerAdapter
 
             return XgbRankerAdapter(params=params)
+        if name == "mlp_ranker":
+            from avito_ranker.adapters.mlp_ranker_adapter import MlpRankerAdapter
+
+            return MlpRankerAdapter(params=params)
         raise ValueError(f"Unknown adapter: {name}")
