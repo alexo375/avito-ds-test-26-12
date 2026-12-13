@@ -1,8 +1,11 @@
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
 import polars as pl
 import pytest
+from mlflow import MlflowClient
 
 from avito_ranker.adapters.linear_ranker_adapter import LinearRankerAdapter
 from avito_ranker.core.experiment_config import (
@@ -68,6 +71,82 @@ def test_compute_groups_rle_is_deterministic() -> None:
     s = pl.Series("search_id", ["a", "a", "b", "b", "b", "c"])
     groups = ExperimentPipeline._compute_groups(s)
     assert groups.tolist() == [2, 3, 1]
+
+
+def test_full_training_uses_last_day_and_logs_test_artifacts(tmp_path: Path) -> None:
+    train_path = tmp_path / "train.csv"
+    test_path = tmp_path / "test.csv"
+    pl.DataFrame(
+        {
+            "search_id": ["early", "early", "late", "late"],
+            "item_id": ["a", "b", "a", "b"],
+            "day": [0, 0, 1, 1],
+            "pctr": [1.0, 0.0, 1.0, 0.0],
+            "target": [1, 0, 3, 0],
+        }
+    ).write_csv(train_path)
+    test = pl.DataFrame({"search_id": ["test", "test"], "item_id": ["a", "b"], "pctr": [1.0, 0.0]})
+    test.write_csv(test_path)
+    uri = f"sqlite:///{tmp_path / 'tracking.db'}"
+    client = MlflowClient(tracking_uri=uri)
+    client.create_experiment("final-test", artifact_location=(tmp_path / "artifacts").as_uri())
+    tracker = MlflowTracker(uri)
+    config = ExperimentConfig(
+        data=DataConfig(
+            train_path=train_path, test_path=test_path, sample_submission_path=test_path
+        ),
+        split=SplitConfig(val_days=1),
+        features=FeatureConfig(numeric_cols=["pctr"]),
+        model=ModelConfig(adapter="linear_ridge"),
+        tracking=TrackingConfig(tracking_uri=uri, experiment_name="final-test"),
+        use_validation_for_fit=False,
+        generate_submission=True,
+        fit_full_train=True,
+    )
+    ranker = LinearRankerAdapter(alpha=1.0)
+    with patch.object(ranker, "fit", wraps=ranker.fit) as fit:
+        ExperimentPipeline(config, ranker, tracker).run_final()
+    assert fit.call_args.kwargs["y_train"].tolist() == [1, 0, 3, 0]
+    assert tracker.run_id is not None
+    run = client.get_run(tracker.run_id)
+    assert run.info.status == "FINISHED"
+    assert run.data.metrics == {}
+    artifacts = {artifact.path for artifact in client.list_artifacts(tracker.run_id)}
+    assert {"test_preds.parquet", "submission.csv", "submission-top10.txt"} <= artifacts
+    assert "val_oof.parquet" not in artifacts
+
+    second_tracker = MlflowTracker(uri)
+    ExperimentPipeline(config, LinearRankerAdapter(alpha=2.0), second_tracker).run_final()
+    assert second_tracker.run_id is not None
+    config_dir = tmp_path / "configs"
+    config_dir.mkdir()
+    config_path = config_dir / "final.yaml"
+    config_path.write_text(config.model_dump_json())
+    script = Path(__file__).resolve().parents[2] / "scripts" / "blend_test_runs.py"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--config",
+            str(config_path),
+            "--source",
+            tracker.run_id,
+            "0.8",
+            "--source",
+            second_tracker.run_id,
+            "0.2",
+            "--name",
+            "blend",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    blend_id = result.stdout.strip().splitlines()[-1].removeprefix("MLflow run_id: ")
+    assert {artifact.path for artifact in client.list_artifacts(blend_id)} == {
+        "submission.csv",
+        "submission-top10.txt",
+    }
 
 
 def test_tracking_uri_uses_local_dotenv_and_respects_environment_override(

@@ -17,8 +17,15 @@ class RunConfigExporter:
         self._client = client
         self._source_root = source_root.resolve()
 
-    def export(self, run_id: str, output: Path, *, exist_ok: bool = False) -> bool:
-        """Write a run configuration; return False for an identical existing file."""
+    def export(
+        self,
+        run_id: str,
+        output: Path,
+        *,
+        exist_ok: bool = False,
+        final_experiment: str | None = None,
+    ) -> bool:
+        """Export a run configuration, optionally preparing it for full training."""
         run = self._client.get_run(run_id)
         if run.info.status != "FINISHED":
             raise ValueError(f"Run {run_id} has not finished successfully")
@@ -56,6 +63,14 @@ class RunConfigExporter:
                 raise ValueError(f"{field} must stay within the project: {path_value}")
             data["data"][field] = path_value.as_posix()
         data["tracking"].pop("tracking_uri", None)
+        if final_experiment is not None:
+            data["split"].update(end_day=None, sample_fraction=1.0)
+            data["tracking"].update(
+                enabled=True, experiment_name=final_experiment, run_name=output.stem
+            )
+            data.update(fit_full_train=True, use_validation_for_fit=False, generate_submission=True)
+        elif not config.fit_full_train:
+            data.pop("fit_full_train")
         header = f"# MLflow run: {run_id}\n"
         if output.exists() and exist_ok:
             contents = output.read_text(encoding="utf-8")

@@ -81,6 +81,7 @@ class ExperimentConfig(BaseModel):
     tracking: TrackingConfig
     use_validation_for_fit: bool = True
     generate_submission: bool = False
+    fit_full_train: bool = False
 
 
 class ConfigLoader:

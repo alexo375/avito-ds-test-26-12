@@ -17,6 +17,21 @@ uv run python scripts/run_experiment.py --config configs/baselines/catboost.yaml
 
 ## Документация
 
+### Решение для Stepik
+
+Лучший из двух проверенных вариантов — CatBoost с признаками сходства запроса и заголовка от E5. На Stepik он получил NDCG@10 = 0,29695569 на 10 466 выдачах. Ранговая смесь этой модели с LightGBM 80/20 получила 0,29678480.
+
+Для воспроизведения запустите MLflow и подготовьте данные, как указано выше. Установите зависимости для E5 и запустите финальную конфигурацию из корня проекта в окружении с CUDA:
+
+```bash
+uv sync --extra nlp
+uv run python scripts/run_experiment.py --config configs/final/catboost-e5.yaml
+```
+
+Запуск обучает модель на всех размеченных днях. Готовый ответ для Stepik — артефакт `submission-top10.txt` запуска `catboost-e5` в эксперименте MLflow `avito-search-final`. Код обучения находится в `src/avito_ranker/pipeline/experiment_pipeline.py`, упаковки — в `src/avito_ranker/pipeline/submission_packer.py`. Сравнения блендов и экспорт конфигураций приведены в [ноутбуке 40](notebooks/40_ensembles.ipynb).
+
+### Материалы
+
 - [Данные и постановка задачи](docs/00_задача_и_данные.md)
 - [Валидация и результаты](docs/10_валидация_и_эксперименты.md)
 - [Устройство проекта и запуск экспериментов](docs/20_устройство_и_запуск.md)

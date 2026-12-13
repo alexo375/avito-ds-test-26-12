@@ -18,6 +18,7 @@ from avito_ranker.data.polars_data_loader import PolarsDataLoader
 from avito_ranker.data.time_group_splitter import TimeGroupSplitter
 from avito_ranker.features.feature_store import FeatureStore
 from avito_ranker.pipeline.prepared_ranking_data import PreparedRankingData
+from avito_ranker.pipeline.submission_packer import pack_submission
 
 
 class ExperimentPipeline:
@@ -52,7 +53,30 @@ class ExperimentPipeline:
         return self._feature_importance
 
     def run(self) -> float:
-        """Execute full experiment lifecycle and return validation metric."""
+        """Run a validation experiment and return its metric."""
+        if self._config.fit_full_train:
+            raise ValueError("Use run_final() for a full training configuration")
+        score = self._run()
+        assert score is not None
+        return score
+
+    def run_final(self) -> None:
+        """Train on all labeled days and log test predictions without validation."""
+        config = self._config
+        if (
+            not config.fit_full_train
+            or not config.generate_submission
+            or config.use_validation_for_fit
+            or config.split.end_day is not None
+            or config.split.sample_fraction != 1
+            or not config.tracking.enabled
+        ):
+            raise ValueError(
+                "Full training requires tracking, submission generation, all days and no validation"
+            )
+        self._run()
+
+    def _run(self) -> float | None:
         self._validation_predictions = None
         self._feature_importance = None
         self._tracker.start_run(
@@ -76,6 +100,7 @@ class ExperimentPipeline:
                 "n_features": len(feature_store.feature_cols),
                 "seed": self._config.split.seed,
                 "use_validation_for_fit": self._config.use_validation_for_fit,
+                "fit_full_train": self._config.fit_full_train,
                 "training_data_fingerprint": frame_fingerprint(raw_data),
                 "source_code_fingerprint": source_fingerprint(Path(__file__).resolve().parents[1]),
             }
@@ -115,14 +140,20 @@ class ExperimentPipeline:
                 )
             self._tracker.log_params(params)
 
-            prepared = self.prepare_data(feature_store, raw_data)
-            val_score, val_oof_df = self.fit_prepared(prepared)
+            val_score = None
+            val_oof_df = None
+            if self._config.fit_full_train:
+                self._fit_full_train(feature_store, raw_data)
+            else:
+                prepared = self.prepare_data(feature_store, raw_data)
+                val_score, val_oof_df = self.fit_prepared(prepared)
             for epoch_metrics in getattr(self._adapter, "training_history", []):
                 self._tracker.log_metrics(
                     {key: value for key, value in epoch_metrics.items() if key != "epoch"},
                     step=int(epoch_metrics["epoch"]),
                 )
-            self._tracker.log_metrics({self._config.metric.mlflow_key: val_score})
+            if val_score is not None:
+                self._tracker.log_metrics({self._config.metric.mlflow_key: val_score})
 
             with TemporaryDirectory() as tmp_dir:
                 tmp_path = Path(tmp_dir)
@@ -160,9 +191,10 @@ class ExperimentPipeline:
                 with feature_store_path.open("wb") as file:
                     pickle.dump(feature_store, file)
                 self._tracker.log_artifact(feature_store_path)
-                oof_path = tmp_path / "val_oof.parquet"
-                val_oof_df.write_parquet(oof_path)
-                self._tracker.log_artifact(oof_path)
+                if val_oof_df is not None:
+                    oof_path = tmp_path / "val_oof.parquet"
+                    val_oof_df.write_parquet(oof_path)
+                    self._tracker.log_artifact(oof_path)
 
                 fi = self._adapter.get_feature_importance(feature_store.feature_cols)
                 if fi is not None:
@@ -176,9 +208,8 @@ class ExperimentPipeline:
                     self._tracker.log_artifact(artifact)
 
                 if self._config.generate_submission:
-                    sub_path, preds_path = self._generate_submission(feature_store, tmp_path)
-                    self._tracker.log_artifact(preds_path)
-                    self._tracker.log_artifact(sub_path)
+                    for artifact in self._generate_submission(feature_store, tmp_path):
+                        self._tracker.log_artifact(artifact)
 
         except BaseException as error:
             try:
@@ -191,6 +222,19 @@ class ExperimentPipeline:
         self._validation_predictions = val_oof_df
         self._feature_importance = fi
         return val_score
+
+    def _fit_full_train(self, feature_store: FeatureStore, raw_data: pl.DataFrame) -> None:
+        train = (
+            self._filter_zero_groups(raw_data)
+            if self._config.split.filter_zero_train_groups
+            else raw_data
+        )
+        features = feature_store.fit_transform(train).sort("search_id")
+        self._adapter.fit(
+            x_train=features.select(feature_store.feature_cols).to_numpy().astype(np.float64),
+            y_train=features["target"].to_numpy().astype(np.float64),
+            train_groups=self._compute_groups(features["search_id"]),
+        )
 
     def prepare_data(
         self, feature_store: FeatureStore | None = None, raw_data: pl.DataFrame | None = None
@@ -262,7 +306,7 @@ class ExperimentPipeline:
 
     def _generate_submission(
         self, feature_store: FeatureStore, output_dir: Path
-    ) -> tuple[Path, Path]:
+    ) -> tuple[Path, Path, Path]:
         test_raw = self._loader.load_frame(self._config.data.test_path)
         test_feat = feature_store.transform(test_raw)
         x_test = test_feat.select(feature_store.feature_cols).to_numpy().astype(np.float64)
@@ -275,12 +319,17 @@ class ExperimentPipeline:
         preds_df.write_parquet(preds_path)
 
         sample_sub = self._loader.load_frame(self._config.data.sample_submission_path)
-        sub_df = sample_sub.select(["search_id", "item_id"]).join(
-            preds_df, on=["search_id", "item_id"], how="left"
-        )
+        keys = ["search_id", "item_id"]
+        if sample_sub.is_empty() or sample_sub.height != preds_df.height:
+            raise ValueError("Submission candidates do not match test predictions")
+        sub_df = sample_sub.select(keys).join(preds_df, on=keys, how="left", validate="1:1")
+        if sub_df["score"].null_count() or not sub_df["score"].is_finite().all():
+            raise ValueError("Expected one finite prediction for every submission candidate")
         sub_path = output_dir / "submission.csv"
         sub_df.write_csv(sub_path)
-        return sub_path, preds_path
+        packed_path = output_dir / "submission-top10.txt"
+        packed_path.write_text(pack_submission(sub_df), encoding="ascii")
+        return preds_path, sub_path, packed_path
 
     @staticmethod
     def _filter_zero_groups(df: pl.DataFrame) -> pl.DataFrame:

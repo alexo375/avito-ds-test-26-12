@@ -23,6 +23,11 @@ def main() -> None:
         else NullTracker()
     )
     pipeline = ExperimentPipeline(config=config, adapter=adapter, tracker=tracker)
+    if config.fit_full_train:
+        pipeline.run_final()
+        if isinstance(tracker, MlflowTracker):
+            print(f"MLflow run_id: {tracker.run_id}")
+        return
     val_score = pipeline.run()
     print(f"{config.metric.mlflow_key} = {val_score:.6f}")
 

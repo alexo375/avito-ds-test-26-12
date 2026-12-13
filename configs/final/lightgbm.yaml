@@ -1,0 +1,63 @@
+# MLflow run: 165755cfcca64e9bae1e26a9167007a2
+data:
+  train_path: data/raw/train.csv.gz
+  test_path: data/raw/test.csv.gz
+  sample_submission_path: data/raw/sample_submission.csv
+  cache_dir: data/cache
+split:
+  val_days: 1
+  sample_fraction: 1.0
+  filter_zero_train_groups: true
+  seed: 42
+  end_day: null
+features:
+  numeric_cols:
+  - pctr
+  - price
+  - item_age_days
+  - user_views_7d
+  - user_item_views_7d
+  - user_logcat_views_7d
+  - user_logcat_view_share_7d
+  - price_vs_user_logcat_median_7d
+  categorical_cols: []
+  views:
+  - search_group
+  - text_stats
+  - tfidf_sim
+  - user_history
+  - category_price
+  - bayesian_te
+  te_smoothing: 20.0
+  te_folds: 5
+  cluster_k_list:
+  - 3
+  - 8
+  cluster_n_components: 32
+  cluster_max_features: 30000
+metric:
+  name: ndcg
+  k: 10
+  mlflow_key: val_ndcg_at_10
+model:
+  adapter: lgbm_ranker
+  params:
+    objective: lambdarank
+    learning_rate: 0.02797157481649282
+    num_leaves: 18
+    n_estimators: 150
+    min_child_samples: 149
+    reg_lambda: 0.04200740586624193
+    metric: ndcg
+    subsample: 0.8
+    colsample_bytree: 0.8
+    random_state: 42
+    n_jobs: -1
+    verbose: -1
+tracking:
+  enabled: true
+  experiment_name: avito-search-final
+  run_name: lightgbm
+use_validation_for_fit: false
+generate_submission: true
+fit_full_train: true
