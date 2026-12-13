@@ -11,6 +11,7 @@ from avito_ranker.features.embedder_feature_view import EmbedderFeatureView
 from avito_ranker.features.embedding_cache_identity import embedding_cache_identity
 from avito_ranker.features.embedding_cluster_feature_view import EmbeddingClusterFeatureView
 from avito_ranker.features.embedding_group_feature_view import EmbeddingGroupFeatureView
+from avito_ranker.features.model_code_feature_view import ModelCodeFeatureView
 from avito_ranker.features.normalized_text_feature_view import NormalizedTextFeatureView
 from avito_ranker.features.number_match_feature_view import NumberMatchFeatureView
 from avito_ranker.features.search_group_feature_view import SearchGroupFeatureView
@@ -63,6 +64,7 @@ class FeatureStore:
             "text_stats": TextStatsFeatureView(),
             "normalized_text": NormalizedTextFeatureView(),
             "number_match": NumberMatchFeatureView(),
+            "model_code": ModelCodeFeatureView(),
             "tfidf_sim": TfidfSimilarityFeatureView(),
             "user_history": UserHistoryFeatureView(),
             "category_price": CategoryPriceFeatureView(),
